@@ -1,0 +1,39 @@
+name: recon
+on: push
+permissions: { contents: read }
+jobs:
+  mac:
+    runs-on: macos-26-intel
+    timeout-minutes: 10
+    steps:
+      - run: |
+          sw_vers; uname -m; sysctl -n hw.ncpu hw.memsize kern.hv_support machdep.cpu.brand_string
+          csrutil status; swift --version; xcodebuild -version; ls /Applications | grep -i xcode
+          brew list --versions openssl@3 cmake ninja pkgconf qemu freerdp || true
+          ls "$(brew --prefix openssl@3)/lib" || true
+          sudo lsof -nP -iTCP -sTCP:LISTEN | head -20
+          system_profiler SPDisplaysDataType
+          screencapture -x /tmp/a.png; ls -l /tmp/a.png
+          brew info qemu | head -8
+      - run: |
+          sudo /System/Library/CoreServices/RemoteManagement/ARDAgent.app/Contents/Resources/kickstart -activate -configure -access -on -privs -all -restart -agent -menu || true
+          sudo launchctl enable system/com.apple.screensharing; sudo launchctl bootstrap system /System/Library/LaunchDaemons/com.apple.screensharing.plist || true
+          sleep 4; sudo lsof -nP -iTCP:5900 || true
+          python3 - <<'P'
+          import socket
+          s=socket.create_connection(("127.0.0.1",5900),5);s.settimeout(5)
+          v=s.recv(12);print(v);s.sendall(b"RFB 003.889\n");n=s.recv(1)[0];print(n,list(s.recv(n)))
+          s=socket.create_connection(("127.0.0.1",5900),5);s.settimeout(5)
+          v=s.recv(12);s.sendall(b"RFB 003.008\n");n=s.recv(1)[0];print(n,list(s.recv(n)))
+          P
+  win:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - shell: pwsh
+        run: |
+          systeminfo | Select-String "OS Name","OS Version"
+          Get-ItemProperty 'HKLM:\System\CurrentControlSet\Control\Terminal Server' | Select fDenyTSConnections
+          netstat -an | Select-String ":3389"
+          Get-Service TermService
+          wsl --status; wsl --version
