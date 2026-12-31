@@ -323,7 +323,9 @@ public final class VNCSession: RemoteSession, @unchecked Sendable {
         }
     }
     public func key(_ key: KeyInput, down: Bool) {
-        let keysym = KeyMap.keysym(key, appleServer: isApple)
+        keysym(KeyMap.keysym(key, appleServer: isApple), down: down)
+    }
+    public func keysym(_ keysym: UInt32, down: Bool) {
         guard keysym != 0 else { return }
         send { s in
             var m = RFBMessage(4)

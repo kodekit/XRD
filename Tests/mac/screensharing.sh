@@ -18,7 +18,7 @@ for service in ScreenCapture PostEvent ListenEvent Accessibility; do
 done
 sudo launchctl enable system/com.apple.screensharing; sudo launchctl bootstrap system /System/Library/LaunchDaemons/com.apple.screensharing.plist 2>/dev/null
 sleep 4
-run() { "$probe" --host "vnc://$user@127.0.0.1:5900" "$@" 2>&1; sleep 4; }
+run() { "$probe" --host "vnc://$user@127.0.0.1:5900" "$@" 2>&1; sleep 10; }
 failed=0; check() { if [ "$2" = "$3" ]; then echo "PASS $1"; else echo "FAIL $1: '$2'"; failed=1; fi; }
 # A small program that starts with the remote login and writes down the keys and the clipboard it sees.
 swiftc -O "$(dirname "$0")/witness.swift" -o /tmp/witness
@@ -37,6 +37,8 @@ for i in 1 2 3; do   # a Mac that has just ended a session sometimes does not an
 run wait:3 click:900,600 wait:1 "type:Hello-26_x" wait:1 down:55 key:38 up:55 down:58 key:38 up:58 down:59 key:38 up:59 wait:2 shot:$out/mac.ppm | tee $out/probe1.txt | tail -3
 done
 check "typing, click, Command, Option and Control" "$(cat /tmp/witness-keys)" "<click>Hello-26_x<command-j><option-j><control-j>"
+for s in ffe7 ffe8 ffea ffeb ffec fe03 ff7e ffed; do syms="${syms:-} sym-down:$s key:38 sym-up:$s wait:0.3"; done
+before=$(cat /tmp/witness-keys); run wait:3 $syms wait:2 | tail -1; after=$(cat /tmp/witness-keys); echo "ffe7 ffe8 ffea ffeb ffec fe03 ff7e ffed gives ${after#"$before"}"
 run wait:2 "copy:Von XRD ü" wait:3 > $out/probe2.txt; check "client to Mac clipboard" "$(cat /tmp/witness-clip)" "Von XRD ü"
 (sleep 8; printf 'Vom Mac ü €' > /tmp/witness-put) & run wait:9 "expect-clip:Vom Mac ü €" shot:$out/clipboard.ppm > $out/probe3.txt; check "Mac to client clipboard" "$(tail -1 $out/probe3.txt)" OK
 XRD_PASSWORD=wrong run wait:1 | tail -2

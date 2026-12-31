@@ -107,6 +107,8 @@ for step in steps {
             session.key(KeyInput(code: 56), down: false)
         }
     case "key": press(UInt16(value)!, letters.first { $0.value == UInt16(value)! && $0.key != "\n" }.map { String($0.key) } ?? "")
+    case "sym-down": (session as? VNCSession)?.keysym(UInt32(value, radix: 16)!, down: true)
+    case "sym-up": (session as? VNCSession)?.keysym(UInt32(value, radix: 16)!, down: false)
     case "down": session.key(KeyInput(code: UInt16(value)!), down: true)
     case "up": session.key(KeyInput(code: UInt16(value)!), down: false)
     case "click":

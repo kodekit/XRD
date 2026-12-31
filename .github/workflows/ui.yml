@@ -1,23 +1,40 @@
 name: ui
-on: { push: { paths: [".github/workflows/ui.yml"] } }
+on: { push: { paths: [".github/workflows/ui.yml", "Tests/mac/**", "Tests/servers/**", "Sources/**"] } }
 permissions: { contents: read, actions: read }
 jobs:
-  vm:
-    strategy: { fail-fast: false, matrix: { cpus: [1, 2] } }
+  debian:
     runs-on: macos-26-intel
-    timeout-minutes: 8
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v6
+      - uses: actions/cache/restore@v5
+        with: { path: deps, key: "deps-mac-${{ hashFiles('scripts/build-freerdp.sh') }}" }
       - uses: actions/download-artifact@v7
         with: { name: vm, path: /tmp/vm, run-id: 52971161098, github-token: "${{ github.token }}" }
-      - run: sysctl hw.memsize hw.ncpu; VM_CPUS=${{ matrix.cpus }} Tests/servers/vm.sh /tmp/vm
-        timeout-minutes: 4
-      - run: cat /tmp/vm/vm.log /tmp/vm/ssh.log; ps aux | sort -rnk3 | head -5; ifconfig | grep -A4 bridge; tail -c 5000 /tmp/vm/serial.log
-        if: always()
-  bottle:
-    runs-on: macos-26-intel
-    timeout-minutes: 8
-    steps:
       - run: |
-          brew --version; brew info --json=v2 qemu | python3 -c "import json,sys; f=json.load(sys.stdin)['formulae'][0]; print(f['versions'], list(f['bottle']['stable']['files']), f['dependencies'])"
-          for t in tahoe sequoia sonoma ventura; do echo "== $t"; brew fetch --bottle-tag=$t qemu 2>&1 | tail -3; done
+          curl -fsSL https://nixos.org/nix/install | sh -s -- --daemon --yes >/tmp/nix.txt 2>&1 || { tail -20 /tmp/nix.txt; exit 1; }
+          export PATH="/nix/var/nix/profiles/default/bin:$PATH"
+          q=$(nix --extra-experimental-features 'nix-command flakes' build --no-link --print-out-paths github:NixOS/nixpkgs/nixpkgs-25.11-darwin#qemu 2>/tmp/q.txt | grep -v -- - | head -1 || true)
+          q=$(ls -d /nix/store/*-qemu-*/bin | head -1); echo "$q"; "$q/qemu-system-x86_64" --version; echo "$q" >> "$GITHUB_PATH"
+        timeout-minutes: 6
+      - run: Tests/servers/vm.sh /tmp/vm
+      - run: scripts/build-app.sh > /tmp/build.txt 2>&1 || { tail -40 /tmp/build.txt; exit 1; }
+      - run: swift build -c release --product xrd-probe 2>&1 | tail -3
+      - name: Client against every server
+        run: PROBE=.build/release/xrd-probe RX=/tmp/vm/ssh.sh OFFSET=10000 OUT=/tmp/out/matrix Tests/matrix.sh || { tail -n 20 /tmp/out/matrix/*.txt; exit 1; }
+      - name: The app itself
+        if: always()
+        run: Tests/mac/app.sh "$PWD/dist/XRD.app" /tmp/vm /tmp/out
+      - run: Tests/print-images.sh /tmp/out
+        if: always()
+  mac:
+    runs-on: macos-26-intel
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/cache/restore@v5
+        with: { path: deps, key: "deps-mac-${{ hashFiles('scripts/build-freerdp.sh') }}" }
+      - run: swift build -c release --product xrd-probe 2>&1 | tail -3
+      - run: Tests/mac/screensharing.sh .build/release/xrd-probe /tmp/out
+      - run: Tests/print-images.sh /tmp/out
+        if: always()
