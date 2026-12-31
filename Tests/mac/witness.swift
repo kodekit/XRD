@@ -12,13 +12,15 @@ window.title = "Witness"
 window.contentView = label
 window.level = .floating
 var keys = "", count = -1
-NSEvent.addLocalMonitorForEvents(matching: [.keyDown, .leftMouseDown]) { e in
+NSEvent.addLocalMonitorForEvents(matching: [.keyDown, .flagsChanged, .leftMouseDown]) { e in
     if e.type == .leftMouseDown {
         keys += "<click>"
+    } else if e.type == .flagsChanged {
+        if e.modifierFlags.contains(.option) { keys += "<option down>" }
     } else {
         let names: [(NSEvent.ModifierFlags, String)] = [(.command, "command-"), (.option, "option-"), (.control, "control-")]
         let held = names.filter { e.modifierFlags.contains($0.0) }.map(\.1).joined()
-        keys += held.isEmpty ? (e.characters ?? "") : "<\(held)\(e.charactersIgnoringModifiers ?? "")>"
+        keys += held.isEmpty ? (e.characters ?? "") : "<\(held)\(e.specialKey == .leftArrow ? "left" : e.charactersIgnoringModifiers ?? "")>"
     }
     write(keys, "/tmp/witness-keys")
     return nil

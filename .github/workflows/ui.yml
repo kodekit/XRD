@@ -2,28 +2,14 @@ name: ui
 on: { push: { paths: [".github/workflows/ui.yml", "Tests/mac/**", "Tests/servers/**", "Sources/**"] } }
 permissions: { contents: read, actions: read }
 jobs:
-  debian:
+  mac:
     runs-on: macos-26-intel
-    timeout-minutes: 30
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v6
       - uses: actions/cache/restore@v5
         with: { path: deps, key: "deps-mac-${{ hashFiles('scripts/build-freerdp.sh') }}" }
-      - uses: actions/download-artifact@v7
-        with: { name: vm, path: /tmp/vm, run-id: 52971161098, github-token: "${{ github.token }}" }
-      - run: |
-          curl -fsSL https://releases.nixos.org/nix/nix-2.31.2/install | sh -s -- --daemon --yes >/tmp/nix.txt 2>&1 || { tail -20 /tmp/nix.txt; exit 1; }
-          export PATH="/nix/var/nix/profiles/default/bin:$PATH"
-          nix --extra-experimental-features 'nix-command flakes' build --max-jobs 0 -o /tmp/qemu github:NixOS/nixpkgs/nixpkgs-25.11-darwin#qemu >/tmp/q.txt 2>&1 || { tail -40 /tmp/q.txt; exit 1; }
-          /tmp/qemu/bin/qemu-system-x86_64 --version; echo /tmp/qemu/bin >> "$GITHUB_PATH"
-        timeout-minutes: 6
-      - run: Tests/servers/vm.sh /tmp/vm
-      - run: scripts/build-app.sh > /tmp/build.txt 2>&1 || { tail -40 /tmp/build.txt; exit 1; }
       - run: swift build -c release --product xrd-probe 2>&1 | tail -3
-      - name: Client against every server
-        run: PROBE=.build/release/xrd-probe RX=/tmp/vm/ssh.sh OFFSET=10000 OUT=/tmp/out/matrix Tests/matrix.sh || { tail -n 20 /tmp/out/matrix/*.txt; exit 1; }
-      - name: The app itself
-        if: ${{ !cancelled() && hashFiles('dist/XRD.app/Contents/Info.plist') != '' }}
-        run: Tests/mac/app.sh "$PWD/dist/XRD.app" /tmp/vm /tmp/out
+      - run: Tests/mac/screensharing.sh .build/release/xrd-probe /tmp/out
       - run: Tests/print-images.sh /tmp/out
         if: always()

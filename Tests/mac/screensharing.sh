@@ -37,8 +37,12 @@ for i in 1 2 3; do   # a Mac that has just ended a session sometimes does not an
 run wait:3 click:900,600 wait:1 "type:Hello-26_x" wait:1 down:55 key:38 up:55 down:58 key:38 up:58 down:59 key:38 up:59 wait:2 shot:$out/mac.ppm | tee $out/probe1.txt | tail -3
 done
 check "typing, click, Command, Option and Control" "$(cat /tmp/witness-keys)" "<click>Hello-26_x<command-j><option-j><control-j>"
-for s in ffe7 ffe8 ffea ffeb ffec fe03 ff7e ffed; do syms="${syms:-} sym-down:$s key:38 sym-up:$s wait:0.3"; done
-before=$(cat /tmp/witness-keys); run wait:3 $syms wait:2 | tail -1; after=$(cat /tmp/witness-keys); echo "ffe7 ffe8 ffea ffeb ffec fe03 ff7e ffed gives ${after#"$before"}"
+trial() { before=$(cat /tmp/witness-keys); run wait:3 "$@" wait:2 | tail -1; after=$(cat /tmp/witness-keys); echo "$* gives '${after#"$before"}'"; }
+trial sym-down:ffe7 wait:0.5 key:38 wait:0.5 sym-up:ffe7
+trial sym-down:ffe7 wait:0.5 key:123 wait:0.5 sym-up:ffe7
+trial sym-down:ffe7 wait:0.5 sym-down:1002206 sym-up:1002206 wait:0.5 sym-up:ffe7
+trial sym-down:ffe7 sym-down:ffe9 wait:0.5 key:38 wait:0.5 sym-up:ffe9 sym-up:ffe7
+trial sym-down:1002206 sym-up:1002206 sym-down:40 sym-up:40 sym-down:20ac sym-up:20ac sym-down:10020ac sym-up:10020ac
 run wait:2 "copy:Von XRD ü" wait:3 > $out/probe2.txt; check "client to Mac clipboard" "$(cat /tmp/witness-clip)" "Von XRD ü"
 (sleep 8; printf 'Vom Mac ü €' > /tmp/witness-put) & run wait:9 "expect-clip:Vom Mac ü €" shot:$out/clipboard.ppm > $out/probe3.txt; check "Mac to client clipboard" "$(tail -1 $out/probe3.txt)" OK
 XRD_PASSWORD=wrong run wait:1 | tail -2
