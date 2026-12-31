@@ -106,7 +106,7 @@ for step in steps {
             press(code, String(ch))
             session.key(KeyInput(code: 56), down: false)
         }
-    case "key": press(UInt16(value)!)
+    case "key": press(UInt16(value)!, letters.first { $0.value == UInt16(value)! && $0.key != "\n" }.map { String($0.key) } ?? "")
     case "down": session.key(KeyInput(code: UInt16(value)!), down: true)
     case "up": session.key(KeyInput(code: UInt16(value)!), down: false)
     case "click":

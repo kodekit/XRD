@@ -31,12 +31,13 @@ struct ScanView: View {
     @State private var timeout = 400
     @State private var hits: [ScanHit] = []
     @State private var done = 0
+    @State private var scanned = false
     @State private var task: Task<Void, Never>?
 
     private var subnet: Subnet? { Subnet(range) }
     var body: some View {
-        VStack(spacing: 0) {
-            Form {
+        Form {
+            Section {
                 TextField("Address range", text: $range, prompt: Text("192.168.1.0/24 or 192.168.1.10-50"))
                 Picker("Wait per port", selection: $timeout) { ForEach([200, 400, 1000, 2000], id: \.self) { Text("\($0) ms").tag($0) } }
                 HStack {
@@ -44,11 +45,16 @@ struct ScanView: View {
                     Spacer()
                     if task != nil { Button("Stop") { task?.cancel() } } else { Button("Scan") { start() }.buttonStyle(.borderedProminent).disabled(subnet == nil) }
                 }
-            }.formStyle(.grouped).scrollDisabled(true).fixedSize(horizontal: false, vertical: true)
-            if let subnet, task != nil { ProgressView(value: Double(done), total: Double(subnet.count)).padding(.horizontal, 20) }
-            List(hits) { FoundRow(name: $0.host, host: $0.host, detail: "\($0.proto.title), port \($0.port)", proto: $0.proto, port: $0.port) }
-                .overlay { if hits.isEmpty { ContentUnavailableView(task == nil ? "No Results" : "Scanning…", systemImage: "dot.radiowaves.left.and.right", description: Text("An open port does not show that a computer is safe. Check what you add.")) } }
+                if let subnet, task != nil { ProgressView(value: Double(done), total: Double(subnet.count)) }
+            }
+            Section {
+                ForEach(hits) { FoundRow(name: $0.host, host: $0.host, detail: "\($0.proto.title), port \($0.port)", proto: $0.proto, port: $0.port) }
+                if hits.isEmpty { Text(task != nil ? "Scanning…" : scanned ? "No computer answered." : "No results yet").foregroundStyle(.secondary) }
+            } header: { Text("Results") } footer: {
+                Text("An open port does not show that a computer is safe. Check what you add.").font(.caption).foregroundStyle(.secondary)
+            }
         }
+        .formStyle(.grouped)
         .navigationTitle("Network Scan")
         .toolbar {
             Button("Copy Addresses") {
@@ -65,6 +71,7 @@ struct ScanView: View {
         task = Task {
             await NetworkScanner.scan(subnet, timeoutMS: ms, onHit: { h in Task { @MainActor in hits.append(h); hits.sort { $0.host.localizedStandardCompare($1.host) == .orderedAscending } } },
                                       progress: { n in Task { @MainActor in done = n } })
+            scanned = true
             task = nil
         }
     }
@@ -165,22 +172,25 @@ struct MeshnetView: View {
     @State private var text = ""
     @State private var peers: [NetworkPeer] = []
     var body: some View {
-        VStack(spacing: 0) {
-            Form {
-                Section {
-                    TextEditor(text: $text).font(.system(.body, design: .monospaced)).frame(height: 90)
-                    HStack {
-                        Text(text.isEmpty || !peers.isEmpty ? "" : "No Meshnet address found.").foregroundStyle(.secondary)
-                        Spacer()
-                        Button("Paste") { text = NSPasteboard.general.string(forType: .string) ?? "" }
-                    }
-                } header: { Text("Nord names or addresses, one per line") } footer: {
-                    Text("NordVPN offers no way for other Mac apps to list Meshnet devices. Copy a name such as “anna-atlas.nord” from the NordVPN app, or paste the output of “nordvpn meshnet peer list” from a Linux computer. Connections then run through Meshnet as long as NordVPN is on, and the other device must allow remote access.")
-                        .font(.caption).foregroundStyle(.secondary)
+        Form {
+            Section {
+                TextEditor(text: $text).font(.system(.body, design: .monospaced)).frame(height: 90)
+                HStack {
+                    Text(text.isEmpty || !peers.isEmpty ? "" : "No Meshnet address found.").foregroundStyle(.secondary)
+                    Spacer()
+                    Button("Paste") { text = NSPasteboard.general.string(forType: .string) ?? "" }
                 }
-            }.formStyle(.grouped).scrollDisabled(true).fixedSize(horizontal: false, vertical: true)
-            List(peers) { FoundRow(name: $0.name, host: $0.host, detail: [$0.system, $0.address].filter { !$0.isEmpty }.joined(separator: " · "), online: $0.online, proto: $0.suggestedProtocol) }
+            } header: { Text("Nord names or addresses, one per line") } footer: {
+                Text("NordVPN offers no way for other Mac apps to list Meshnet devices. Copy a name such as “anna-atlas.nord” from the NordVPN app, or paste the output of “nordvpn meshnet peer list” from a Linux computer. Connections then run through Meshnet as long as NordVPN is on, and the other device must allow remote access.")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+            if !peers.isEmpty {
+                Section("Devices") {
+                    ForEach(peers) { FoundRow(name: $0.name, host: $0.host, detail: [$0.system, $0.address].filter { !$0.isEmpty }.joined(separator: " · "), online: $0.online, proto: $0.suggestedProtocol) }
+                }
+            }
         }
+        .formStyle(.grouped)
         .onChange(of: text) { peers = Meshnet.parsePeers(text) }
         .navigationTitle("Meshnet")
     }

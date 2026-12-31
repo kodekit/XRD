@@ -444,7 +444,16 @@ void xrd_inflate_free(xrd_inflate *z) {
   free(z);
 }
 
-long xrd_deflate(const uint8_t *in, size_t in_len, uint8_t *out, size_t cap) {
-  uLongf n = cap;
-  return compress(out, &n, in, in_len) == Z_OK ? (long)n : -1;
+long xrd_deflate(const uint8_t *in, size_t in_len, uint8_t *out, size_t cap, bool finish) {
+  z_stream z = {0};
+  if (in_len > UINT32_MAX || cap > UINT32_MAX || deflateInit(&z, Z_DEFAULT_COMPRESSION) != Z_OK) return -1;
+  z.next_in = (Bytef *)in;
+  z.avail_in = (uInt)in_len;
+  z.next_out = out;
+  z.avail_out = (uInt)cap;
+  int r = deflate(&z, finish ? Z_FINISH : Z_SYNC_FLUSH);
+  bool ok = finish ? r == Z_STREAM_END : r == Z_OK && z.avail_in == 0 && z.avail_out > 0;
+  long n = (long)z.total_out;
+  deflateEnd(&z);
+  return ok ? n : -1;
 }

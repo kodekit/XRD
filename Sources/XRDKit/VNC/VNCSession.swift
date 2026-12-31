@@ -111,6 +111,7 @@ public final class VNCSession: RemoteSession, @unchecked Sendable {
         decoder = RFBDecoder(stream: stream, framebuffer: framebuffer, format: format)
         try stream.write([0, 0, 0, 0] + format.wire)
         try sendEncodings()
+        if isApple { try stream.write(ApplePasteboard.viewerInfo + ApplePasteboard.watch) }
         lock.withLock {
             _stats.server = isApple ? "macOS Screen Sharing" : name
             ready = true
@@ -382,7 +383,9 @@ public final class VNCSession: RemoteSession, @unchecked Sendable {
             localText = text
             return extendedClipboard
         }
-        if extended {
+        if isApple {
+            if let m = ApplePasteboard.message(text) { send { try $0.stream.write(m) } }
+        } else if extended {
             send { s in
                 let flags = s.lock.withLock { s.serverClipFlags }
                 if flags & Clip.notify != 0 { try s.sendExtended(Clip.notify | Clip.text) } else { try s.provideText() }
@@ -416,8 +419,28 @@ public final class VNCSession: RemoteSession, @unchecked Sendable {
         plain.u32(UInt32(body.count))
         plain.bytes += body
         var packed = [UInt8](repeating: 0, count: plain.bytes.count + plain.bytes.count / 100 + 128)
-        let n = xrd_deflate(plain.bytes, plain.bytes.count, &packed, packed.count)
+        let n = xrd_deflate(plain.bytes, plain.bytes.count, &packed, packed.count, true)
         if n > 0 { try sendExtended(Clip.provide | Clip.text, Array(packed[..<n])) }
+    }
+
+    private func applePasteboard() throws {
+        try stream.skip(7)
+        let size = Int(try stream.u32()), packed = Int(try stream.u32())
+        guard size > 0 else { return try stream.skip(packed) }
+        // Pictures and formatted text travel along, so allow more than the text limit.
+        guard size <= ClipboardLimit.bytes * 8, packed <= ClipboardLimit.bytes * 8 else {
+            try stream.skip(packed)
+            handler?(.clipboardNotice("The remote clipboard is too large and was not copied."))
+            return
+        }
+        let data = try stream.bytes(packed)
+        guard let archive = try? Inflater().run(data, capacity: size), let text = ApplePasteboard.text(in: archive), !text.isEmpty else { return }
+        guard text.utf8.count <= ClipboardLimit.bytes else {
+            handler?(.clipboardNotice("The remote clipboard is larger than 8 MB and was not copied."))
+            return
+        }
+        // A Mac also reports the text that came from here.
+        if lock.withLock({ localText }) != text { handler?(.clipboardText(text)) }
     }
 
     private func serverCutText() throws {
@@ -474,6 +497,12 @@ public final class VNCSession: RemoteSession, @unchecked Sendable {
             try stream.skip(6 * (try stream.u16()))
         case 2: handler?(.bell)
         case 3: try serverCutText()
+        case 20 where isApple:
+            // Mac status: 2 means that its clipboard changed.
+            try stream.skip(1)
+            let body = try stream.bytes(Int(try stream.u16()))
+            if body.count >= 4, body[2] == 0, body[3] == 2 { try stream.write(ApplePasteboard.fetch) }
+        case 31 where isApple: try applePasteboard()
         case 150:
             // The first one announces support, a later one confirms that updates have stopped.
             let first = lock.withLock { defer { continuous = true }; return !continuous }

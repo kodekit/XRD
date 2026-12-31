@@ -43,7 +43,7 @@ struct MainView: View {
                 Label("List", systemImage: "list.bullet").tag(false)
                 Label("Grid", systemImage: "square.grid.2x2").tag(true)
             }
-            .pickerStyle(.segmented)
+            .pickerStyle(.segmented).disabled(!model.showsDevices)
         }
         ToolbarItemGroup(placement: .primaryAction) {
             Button { model.newDevice() } label: { Label("New Connection", systemImage: "plus") }.help("Add a computer to the library")

@@ -1,25 +1,23 @@
-// Runs a Linux disk image with Apple's Virtualization framework. usage: vm DISK SEED.iso SERIAL.log
+// Runs the test machine with Apple's Virtualization framework. usage: vm FOLDER KERNEL-ARGUMENTS
+// FOLDER has vmlinuz, initrd and disk.raw. The console goes to FOLDER/serial.log.
 import Foundation
 import Virtualization
 
-let path = CommandLine.arguments
-func file(_ i: Int) -> URL { URL(fileURLWithPath: path[i]) }
+let folder = URL(fileURLWithPath: CommandLine.arguments[1])
 let config = VZVirtualMachineConfiguration()
 config.cpuCount = 3
 config.memorySize = 4 << 30
-let efi = VZEFIBootLoader()
-efi.variableStore = try VZEFIVariableStore(creatingVariableStoreAt: file(1).appendingPathExtension("efi"), options: .allowOverwrite)
-config.bootLoader = efi
-config.storageDevices = [
-    VZVirtioBlockDeviceConfiguration(attachment: try VZDiskImageStorageDeviceAttachment(url: file(1), readOnly: false)),
-    VZVirtioBlockDeviceConfiguration(attachment: try VZDiskImageStorageDeviceAttachment(url: file(2), readOnly: true)),
-]
+let linux = VZLinuxBootLoader(kernelURL: folder.appendingPathComponent("vmlinuz"))
+linux.initialRamdiskURL = folder.appendingPathComponent("initrd")
+linux.commandLine = CommandLine.arguments[2]
+config.bootLoader = linux
+config.storageDevices = [VZVirtioBlockDeviceConfiguration(attachment: try VZDiskImageStorageDeviceAttachment(url: folder.appendingPathComponent("disk.raw"), readOnly: false))]
 let network = VZVirtioNetworkDeviceConfiguration()
 network.attachment = VZNATNetworkDeviceAttachment()
 config.networkDevices = [network]
 config.entropyDevices = [VZVirtioEntropyDeviceConfiguration()]
 let serial = VZVirtioConsoleDeviceSerialPortConfiguration()
-serial.attachment = try VZFileSerialPortAttachment(url: file(3), append: false)
+serial.attachment = try VZFileSerialPortAttachment(url: folder.appendingPathComponent("serial.log"), append: false)
 config.serialPorts = [serial]
 try config.validate()
 

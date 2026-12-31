@@ -58,7 +58,7 @@ stop
 session "Debian VNC over TLS" vnc :2; stop
 start --connect "Debian H.264"; sleep 2; $in key 36; sleep 6; shot h264; stop
 if [ "${GITHUB_ACTIONS:-}" = true ]; then   # needs an entry in the user's SSH settings
-  mkdir -p ~/.ssh; printf 'Host xrd-vm\n  HostName 127.0.0.1\n  Port 12222\n  User debian\n  IdentityFile %s/key\n  StrictHostKeyChecking accept-new\n' "$vm" >> ~/.ssh/config
+  mkdir -p ~/.ssh; printf 'Host xrd-vm\n  HostName 127.0.0.1\n  Port 12222\n  User xrd\n  IdentityFile %s/key\n  StrictHostKeyChecking accept-new\n' "$vm" >> ~/.ssh/config
   start --connect "Debian through SSH"; sleep 4; shot ssh-tunnel
   if pgrep -f 'ssh.*xrd-vm' >/dev/null && $vm/ssh.sh "ss -tn state established '( sport = :5901 )' | grep -q 127.0.0.1"; then ok "VNC through an SSH tunnel"; else bad "VNC through an SSH tunnel"; fi
   stop; pgrep -f 'ssh.*xrd-vm' >/dev/null && bad "the tunnel outlived the app"

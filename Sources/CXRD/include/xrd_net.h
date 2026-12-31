@@ -42,5 +42,5 @@ void xrd_inflate_reset(xrd_inflate *z);
 long xrd_inflate_run(xrd_inflate *z, const uint8_t *in, size_t in_len, uint8_t *out, size_t cap);
 void xrd_inflate_free(xrd_inflate *z);
 // One-shot zlib compression. Returns the size, or -1.
-long xrd_deflate(const uint8_t *in, size_t in_len, uint8_t *out, size_t cap);
+long xrd_deflate(const uint8_t *in, size_t in_len, uint8_t *out, size_t cap, bool finish);
 #endif

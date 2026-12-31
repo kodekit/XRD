@@ -1,9 +1,19 @@
 name: ui
-on: { push: { paths: [".github/workflows/ui.yml", "Tests/mac/**", "Tests/servers/vm*", "Sources/XRD/**"] } }
+on: { push: { paths: [".github/workflows/ui.yml", "Tests/mac/**", "Tests/servers/**", "Sources/**"] } }
 permissions: { contents: read, actions: read }
 jobs:
+  image:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/download-artifact@v7
+        with: { name: linux-tools, run-id: 52948915556, github-token: "${{ github.token }}" }
+      - run: cp shadow-h264 Tests/servers/ && Tests/servers/vm-image.sh vm
+      - uses: actions/upload-artifact@v6
+        with: { name: vm, path: vm, retention-days: 1, compression-level: 0 }
   debian:
-    if: false
+    needs: image
     runs-on: macos-26-intel
     timeout-minutes: 30
     steps:
@@ -11,37 +21,25 @@ jobs:
       - uses: actions/cache/restore@v5
         with: { path: deps, key: "deps-mac-${{ hashFiles('scripts/build-freerdp.sh') }}" }
       - uses: actions/download-artifact@v7
-        with: { path: in, run-id: 52948915556, github-token: "${{ github.token }}" }
-      - run: |
-          chmod +x in/probe-mac/xrd-probe; mkdir -p /tmp/vm /tmp/out && cp in/linux-tools/shadow-h264 /tmp/vm/
-          Tests/servers/vm.sh /tmp/vm > /tmp/out/vm.txt 2>&1 & vm=$!
-          scripts/build-app.sh > /tmp/build.txt 2>&1 || { tail -40 /tmp/build.txt; exit 1; }
-          cp -R dist/XRD.app .; wait $vm || { cat /tmp/out/vm.txt; exit 1; }; cat /tmp/out/vm.txt
+        with: { name: vm, path: /tmp/vm }
+      - run: Tests/servers/vm.sh /tmp/vm
+      - run: scripts/build-app.sh > /tmp/build.txt 2>&1 || { tail -40 /tmp/build.txt; exit 1; }
+      - run: swift build -c release --product xrd-probe 2>&1 | tail -3
       - name: Client against every server
-        run: PROBE=in/probe-mac/xrd-probe RX=/tmp/vm/ssh.sh OFFSET=10000 OUT=/tmp/out/matrix Tests/matrix.sh || { tail -n 20 /tmp/out/matrix/*.txt; exit 1; }
+        run: PROBE=.build/release/xrd-probe RX=/tmp/vm/ssh.sh OFFSET=10000 OUT=/tmp/out/matrix Tests/matrix.sh || { tail -n 20 /tmp/out/matrix/*.txt; exit 1; }
       - name: The app itself
         if: always()
-        run: Tests/mac/app.sh "$PWD/XRD.app" /tmp/vm /tmp/out
-      - run: cat /tmp/out/app.log; log show --last 10m --predicate 'process == "XRD"' --style compact 2>/dev/null | grep -iE "error|fault" | head -20; ls ~/Library/Logs/DiagnosticReports
-        if: always()
-      - uses: actions/upload-artifact@v6
-        if: always()
-        with: { name: screenshots-debian, path: /tmp/out }
+        run: Tests/mac/app.sh "$PWD/dist/XRD.app" /tmp/vm /tmp/out
       - run: Tests/print-images.sh /tmp/out
         if: always()
-
-  # Apple's own Screen Sharing.
   mac:
     runs-on: macos-26-intel
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v6
-      - uses: actions/download-artifact@v7
-        with: { path: in, pattern: "*mac*", merge-multiple: true, run-id: 52948915556, github-token: "${{ github.token }}" }
-      - run: chmod +x in/xrd-probe && Tests/mac/screensharing.sh in/xrd-probe /tmp/out
-      - uses: actions/upload-artifact@v6
-        if: always()
-        with: { name: screenshots-mac, path: /tmp/out }
+      - uses: actions/cache/restore@v5
+        with: { path: deps, key: "deps-mac-${{ hashFiles('scripts/build-freerdp.sh') }}" }
+      - run: swift build -c release --product xrd-probe 2>&1 | tail -3
+      - run: Tests/mac/screensharing.sh .build/release/xrd-probe /tmp/out
       - run: Tests/print-images.sh /tmp/out
         if: always()
-

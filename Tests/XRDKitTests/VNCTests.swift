@@ -141,6 +141,22 @@ func ending(_ events: [SessionEvent]) -> SessionError? { if case .ended(let e)? 
         #expect(box.text == "für\n")
         s.stop()
     }
+    @Test func appleClipboard() throws {
+        let message = try #require(ApplePasteboard.message("für 5 €"))
+        #expect(Array(message[..<8]) == [0x1F, 0, 0, 0, 0, 0, 0, 0])
+        let size = message[8..<12].reduce(0) { $0 << 8 | Int($1) }, packed = message[12..<16].reduce(0) { $0 << 8 | Int($1) }
+        #expect(message.count == 16 + packed)
+        let archive = try Inflater().run(Array(message[16...]), capacity: size)
+        #expect(archive.count == size)
+        #expect(ApplePasteboard.text(in: archive) == "für 5 €")
+        for n in 0..<archive.count { #expect(ApplePasteboard.text(in: Array(archive[..<n])) == nil) }
+        func block(_ s: String) -> [UInt8] { be32(s.utf8.count) + Array(s.utf8) }
+        let picture: [[UInt8]] = [be32(1), block("public.png"), be32(0), be32(1), block("a"), block("b"), block("x")]
+        let words: [[UInt8]] = [be32(1), block("public.utf8-plain-text"), be32(0), be32(0), block("two")]
+        let mixed = Array((picture + words).joined())
+        #expect(ApplePasteboard.text(in: mixed) == "two")
+        #expect(ApplePasteboard.text(in: [0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF]) == nil)
+    }
     @Test func stopWorksAtAnyTime() throws {
         for delay in [0, 0.05, 0.3] {
             let server = ScriptedServer(Array("RFB 003.008\n".utf8))

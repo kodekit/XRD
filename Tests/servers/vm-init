@@ -1,0 +1,15 @@
+#!/bin/bash
+# The first program of the test virtual machine: network, SSH, test servers. No systemd, so it is up in seconds.
+export PATH=/usr/sbin:/usr/bin:/sbin:/bin
+for m in "proc /proc" "sysfs /sys" "devtmpfs /dev" "tmpfs /run"; do set -- $m; mountpoint -q $2 || mount -t $1 $1 $2; done
+mkdir -p /dev/pts /dev/shm; mountpoint -q /dev/pts || mount -t devpts devpts /dev/pts; mountpoint -q /dev/shm || mount -t tmpfs tmpfs /dev/shm
+modprobe -a virtio_net fuse
+hostname debian13; echo '127.0.0.1 localhost debian13' > /etc/hosts
+card=$(ls /sys/class/net | grep -v '^lo$' | head -1)
+ip link set lo up; ip link set "$card" up; ip addr add 192.168.64.50/24 dev "$card"
+install -d -m 700 -o xrd -g xrd /home/xrd/.ssh
+sed 's/.*xrdkey=\([^ ]*\).*/\1/' /proc/cmdline | base64 -d > /home/xrd/.ssh/authorized_keys; chown xrd:xrd /home/xrd/.ssh/authorized_keys
+mkdir -p /run/sshd; ssh-keygen -A; /usr/sbin/sshd
+/start.sh &
+echo "vm-init: $card is up"
+while :; do wait -n || sleep 5; done
