@@ -43,7 +43,6 @@ jobs:
               libssl-dev libopenh264-dev libicu-dev zlib1g-dev libpam0g-dev libx11-dev libxext-dev libxinerama-dev libxdamage-dev libxfixes-dev libxtst-dev libxrandr-dev libxcursor-dev libxkbfile-dev libxi-dev libxrender-dev libxv-dev >/dev/null
             git config --global --add safe.directory "*"
             scripts/build-test-shadow.sh .build/freerdp/src shadow-h264'
-          sudo cp shadow-h264 Tests/servers/
       - uses: actions/cache/save@v5
         if: steps.deps.outputs.cache-hit != 'true'
         with: { path: "deps\nshadow-h264", key: "deps-linux-${{ hashFiles('scripts/build-freerdp.sh', 'scripts/build-test-shadow.sh') }}" }
@@ -52,12 +51,23 @@ jobs:
       - uses: actions/upload-artifact@v6
         with: { name: linux-tools, path: "shadow-h264\nxrd-probe", retention-days: 3 }
       - run: swift build && swift test
+
+  # Every kind of server on Debian 13, and a real tailnet.
+  servers:
+    needs: linux
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/download-artifact@v7
+        with: { name: linux-tools }
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq libopenh264-7 libturbojpeg >/dev/null; chmod +x xrd-probe; cp shadow-h264 Tests/servers/
       - name: Test servers on Debian 13
         run: |
           docker build -q -t xs Tests/servers && docker run -d --name xs --network host --shm-size 1g xs; sleep 8
-          Tests/matrix.sh || { tail -n 20 /tmp/matrix/*.txt; exit 1; }
+          PROBE=./xrd-probe Tests/matrix.sh || { tail -n 20 /tmp/matrix/*.txt; exit 1; }
       - name: Tailscale
-        run: Tests/tailscale.sh .build/debug/xrd-probe
+        run: Tests/tailscale.sh ./xrd-probe
 
   # The Mac app and client against a Debian 13 virtual machine.
   debian:
