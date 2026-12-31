@@ -31,6 +31,7 @@ Command acts as Ctrl on Windows and Linux (changeable) and as Command on a Mac. 
 Text only, both directions, up to 8 MB. XRD reads the Mac clipboard only while a session window is in front, and skips entries that
 password managers mark as secret. macOS may ask for permission; allow XRD under Privacy & Security > Paste from Other Apps.
 Older VNC servers (x11vnc) accept only Western European characters. XRD says so when it replaces something.
+The x11vnc of Debian 13 receives text but does not pass it on to its programs. Use TigerVNC or xrdp there.
 
 ## Quality
 - VNC: XRD lowers the JPEG quality while the network is slow and raises it again, never above the quality you chose.

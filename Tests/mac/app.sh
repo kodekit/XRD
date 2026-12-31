@@ -5,6 +5,7 @@ here="$(cd "$(dirname "$0")" && pwd)"; app="$1"; vm="$2"; out="$3"; mkdir -p "$o
 bin="$app/Contents/MacOS/XRD"; lib=/tmp/xrd-test/library.json; in=/tmp/xrd-test/input
 export LANG=en_US.UTF-8
 swiftc -O "$here/input.swift" -o $in
+mkdir -p /tmp/xrd-test/share; echo shared-by-the-mac > /tmp/xrd-test/share/hello.txt
 python3 "$here/library.py" $lib
 failed=0; ok() { echo "PASS $1"; }; bad() { echo "FAIL $1"; failed=1; }
 shot() { screencapture -x "$out/$1.png"; }
@@ -31,9 +32,17 @@ session() { # device tag display
   got=$(pbpaste); if [ "$got" = "Vom Server $2 €ü" ]; then ok "$2 remote to Mac clipboard"; else bad "$2 remote to Mac clipboard: '$got'"; fi
   shot "$2-1"
 }
-session "Debian 13 Desktop" rdp :10; stop
+session "Debian 13 Desktop" rdp :10
+got=$($vm/ssh.sh 'cat ~/thinclient_drives/*/hello.txt' 2>&1); if [ "$got" = shared-by-the-mac ]; then ok "shared folder"; else bad "shared folder: '$got'"; fi
+stop
 session "Debian VNC over TLS" vnc :2; stop
 start --connect "Debian H.264"; sleep 2; $in key 36; sleep 6; shot h264; stop
+if [ "${GITHUB_ACTIONS:-}" = true ]; then   # needs an entry in the user's SSH settings
+  mkdir -p ~/.ssh; printf 'Host xrd-vm\n  HostName 127.0.0.1\n  Port 12222\n  User debian\n  IdentityFile %s/key\n  StrictHostKeyChecking accept-new\n' "$vm" >> ~/.ssh/config
+  start --connect "Debian through SSH"; sleep 4; shot ssh-tunnel
+  if pgrep -f 'ssh.*xrd-vm' >/dev/null && $vm/ssh.sh "ss -tn state established '( sport = :5901 )' | grep -q 127.0.0.1"; then ok "VNC through an SSH tunnel"; else bad "VNC through an SSH tunnel"; fi
+  stop; pgrep -f 'ssh.*xrd-vm' >/dev/null && bad "the tunnel outlived the app"
+fi
 start --connect "Wrong Password"; sleep 6; shot wrong-password; stop
 # Adaptive quality: 100 KB/s and a terminal that prints random text.
 python3 "$here/slow.py" 15911 15901 100000 & slow=$!
