@@ -1,0 +1,9 @@
+name: queue
+on: { push: { paths: [".github/workflows/queue.yml"] } }
+permissions: { contents: read }
+jobs:
+  mac:
+    strategy: { fail-fast: false, matrix: { os: [macos-26-intel, macos-26, macos-15-intel, macos-15] } }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 2
+    steps: [{ run: sw_vers }]
