@@ -1,0 +1,38 @@
+#!/bin/bash
+# Drives the real app against the Debian VM and takes screenshots. usage: app.sh XRD.app VMDIR OUTDIR
+set -u
+here="$(cd "$(dirname "$0")" && pwd)"; app="$1"; vm="$2"; out="$3"; mkdir -p "$out" /tmp/xrd-test
+bin="$app/Contents/MacOS/XRD"; lib=/tmp/xrd-test/library.json; in=/tmp/xrd-test/input
+export LANG=en_US.UTF-8
+swiftc -O "$here/input.swift" -o $in
+python3 "$here/library.py" $lib
+failed=0; ok() { echo "PASS $1"; }; bad() { echo "FAIL $1"; failed=1; }
+shot() { screencapture -x "$out/$1.png"; }
+ui() { osascript -e "tell application \"System Events\" to tell process \"XRD\" to $1"; }
+start() { "$bin" --library $lib "$@" >>"$out/app.log" 2>&1 & pid=$!; sleep 4; ui "set frontmost to true"; sleep 1; }
+stop() { kill -0 $pid 2>/dev/null || bad "the app stopped by itself"; ui 'keystroke "q" using command down'; sleep 1.5; kill $pid 2>/dev/null; wait $pid 2>/dev/null; }
+
+start; ui "set position of window 1 to {200, 80}"; ui "set size of window 1 to {1400, 860}"; sleep 2; $in windows XRD
+$in click 700 190; sleep 1; shot 01-library
+$in key 40 cmd; sleep 1; shot 02-quick-connect; $in key 53; sleep 1
+$in key 43 cmd; sleep 2; shot 03-settings; $in key 13 cmd; sleep 1
+stop
+
+session() { # device tag display
+  $vm/ssh.sh "rm -f /tmp/app-$2"; printf 'Vom Mac %s €ü' "$2" | pbcopy
+  start --connect "$1"; sleep 3; $in windows XRD; shot "$2-0"
+  $in key 36; sleep 9   # the default button, "Trust and Connect"
+  $vm/ssh.sh "DISPLAY=$3 xdotool search --name 'XRD test' windowactivate --sync windowfocus"; sleep 1
+  $in type "echo app-$2 > /tmp/app-$2
+"; sleep 1.5
+  got=$($vm/ssh.sh "cat /tmp/app-$2" 2>&1); if [ "$got" = "app-$2" ]; then ok "$2 typing in the app"; else bad "$2 typing in the app: '$got'"; fi
+  got=$($vm/ssh.sh "DISPLAY=$3 timeout 3 xclip -o -selection clipboard"); if [ "$got" = "Vom Mac $2 €ü" ]; then ok "$2 Mac to remote clipboard"; else bad "$2 Mac to remote clipboard: '$got'"; fi
+  $vm/ssh.sh "printf %s 'Vom Server $2 €ü' | DISPLAY=$3 xclip -i -selection clipboard >/dev/null 2>&1"; sleep 2
+  got=$(pbpaste); if [ "$got" = "Vom Server $2 €ü" ]; then ok "$2 remote to Mac clipboard"; else bad "$2 remote to Mac clipboard: '$got'"; fi
+  shot "$2-1"
+}
+session "Debian 13 Desktop" rdp :10; stop
+session "Debian VNC over TLS" vnc :2; stop
+start --connect "Debian H.264"; sleep 2; $in key 36; sleep 6; shot h264; stop
+start --connect "Wrong Password"; sleep 6; shot wrong-password; stop
+exit $failed

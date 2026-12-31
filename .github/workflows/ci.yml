@@ -2,10 +2,12 @@ name: ci
 on: { push: { branches-ignore: [main] }, workflow_dispatch: {} }
 permissions: { contents: read }
 concurrency: { group: "ci-${{ github.ref }}", cancel-in-progress: true }
+
 jobs:
-  mac:
+  # The app for macOS 26 on Intel.
+  build:
     runs-on: macos-26-intel
-    timeout-minutes: 60
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v6
       - uses: actions/cache/restore@v5
@@ -15,10 +17,105 @@ jobs:
       - uses: actions/cache/save@v5
         if: steps.deps.outputs.cache-hit != 'true'
         with: { path: deps, key: "deps-mac-${{ hashFiles('scripts/build-freerdp.sh') }}" }
-      - name: Build the app
-        run: scripts/build-app.sh
-      - name: Unit tests
-        run: swift test
+      - run: scripts/build-app.sh
+      - run: swift build -c release --product xrd-probe && cp .build/release/xrd-probe dist/
       - run: ditto -c -k --keepParent dist/XRD.app XRD-macOS26-Intel.zip
       - uses: actions/upload-artifact@v6
         with: { name: XRD-macOS26-Intel, path: XRD-macOS26-Intel.zip }
+      - uses: actions/upload-artifact@v6
+        with: { name: probe-mac, path: dist/xrd-probe, retention-days: 3 }
+      - run: swift test
+
+  # Core and test servers on Linux; also builds what the other jobs need from Linux.
+  linux:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq cmake ninja-build pkg-config libssl-dev libopenh264-dev libicu-dev zlib1g-dev libturbojpeg0-dev lld
+      - uses: actions/cache@v5
+        with: { path: "deps\nshadow-h264", key: "deps-linux-${{ hashFiles('scripts/*.sh') }}" }
+      - run: scripts/build-freerdp.sh
+      - name: H.264 test server for Debian 13
+        run: |
+          [ -f shadow-h264 ] || docker run --rm -v "$PWD:/w" -w /w debian:13 sh -c '
+            apt-get update -qq && apt-get install -y -qq --no-install-recommends build-essential cmake ninja-build pkg-config git ca-certificates \
+              libssl-dev libopenh264-dev libicu-dev zlib1g-dev libpam0g-dev libx11-dev libxext-dev libxinerama-dev libxdamage-dev libxfixes-dev libxtst-dev libxrandr-dev libxcursor-dev libxkbfile-dev libxi-dev libxrender-dev libxv-dev >/dev/null
+            git config --global --add safe.directory "*"
+            scripts/build-test-shadow.sh .build/freerdp/src shadow-h264'
+          sudo cp shadow-h264 Tests/servers/
+      - run: swift build --static-swift-stdlib
+      - uses: actions/upload-artifact@v6
+        with: { name: linux-tools, path: "shadow-h264\n.build/debug/xrd-probe", retention-days: 3 }
+      - run: swift test
+      - name: Test servers on Debian 13
+        run: |
+          docker build -q -t xs Tests/servers && docker run -d --name xs --network host --shm-size 1g xs; sleep 8
+          Tests/matrix.sh || { tail -n 20 /tmp/matrix/*.txt; exit 1; }
+
+  # The Mac app and client against a Debian 13 virtual machine.
+  debian:
+    needs: [build, linux]
+    runs-on: macos-26-intel
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/download-artifact@v7
+        with: { path: in }
+      - run: brew install -q qemu >/dev/null; qemu-system-x86_64 --version
+      - run: |
+          ditto -x -k in/XRD-macOS26-Intel/*.zip .; chmod +x in/probe-mac/xrd-probe
+          mkdir -p /tmp/vm && cp in/linux-tools/shadow-h264 /tmp/vm/ && Tests/servers/vm.sh /tmp/vm
+      - name: Client against every server
+        run: PROBE=in/probe-mac/xrd-probe RX=/tmp/vm/ssh.sh OFFSET=10000 OUT=/tmp/out/matrix Tests/matrix.sh || { tail -n 20 /tmp/out/matrix/*.txt; exit 1; }
+      - name: The app itself
+        if: always()
+        run: Tests/mac/app.sh "$PWD/XRD.app" /tmp/vm /tmp/out
+      - run: cat /tmp/out/app.log /tmp/out/ui.txt; log show --last 10m --predicate 'process == "XRD"' --style compact 2>/dev/null | grep -iE "error|fault" | head -20; ls ~/Library/Logs/DiagnosticReports
+        if: always()
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with: { name: screenshots-debian, path: /tmp/out }
+
+  # Apple's own Screen Sharing.
+  mac:
+    needs: build
+    runs-on: macos-26-intel
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/download-artifact@v7
+        with: { path: in, pattern: "*mac*", merge-multiple: true }
+      - run: chmod +x in/xrd-probe && Tests/mac/screensharing.sh in/xrd-probe /tmp/out
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with: { name: screenshots-mac, path: /tmp/out }
+
+  # Windows Remote Desktop with a password sign-in, clipboard and typing.
+  windows:
+    needs: linux
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/download-artifact@v7
+        with: { name: linux-tools, path: in }
+      - run: Tests/windows/setup.ps1
+        shell: powershell
+      - name: Linux on Windows
+        shell: pwsh
+        run: |
+          wsl --install -d Ubuntu-24.04 --no-launch
+          wsl -d Ubuntu-24.04 -u root -- sh -c 'apt-get update -qq && apt-get install -y -qq libssl3t64 libicu74 libopenh264-7 libturbojpeg zlib1g >/dev/null; ip route; uname -r'
+      - name: Remote Desktop
+        shell: pwsh
+        run: |
+          wsl -d Ubuntu-24.04 -u root -- bash Tests/windows/probe.sh
+          $code = $LASTEXITCODE
+          Get-Content C:\xrd\typed.txt, C:\xrd\clip.txt -Encoding utf8
+          if ($code) { exit $code }
+          if ((Get-Content C:\xrd\typed.txt).Trim() -ne 'hello-windows') { throw 'typing failed' }
+          if ((Get-Content C:\xrd\clip.txt -Raw -Encoding utf8) -ne "Von XRD €ü") { throw 'clipboard to Windows failed' }
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with: { name: screenshots-windows, path: out }
