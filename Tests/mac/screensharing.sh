@@ -18,7 +18,8 @@ for service in ScreenCapture PostEvent ListenEvent Accessibility; do
 done
 sudo launchctl enable system/com.apple.screensharing; sudo launchctl bootstrap system /System/Library/LaunchDaemons/com.apple.screensharing.plist 2>/dev/null
 sleep 4
-run() { "$probe" --host "vnc://$user@127.0.0.1:5900" "$@" 2>&1; sleep 10; }
+limit() { perl -e 'alarm shift; exec @ARGV' "$@"; }   # macOS has no timeout command
+run() { limit 150 "$probe" --host "vnc://$user@127.0.0.1:5900" "$@" 2>&1; sleep 10; }
 failed=0; check() { if [ "$2" = "$3" ]; then echo "PASS $1"; else echo "FAIL $1: '$2'"; failed=1; fi; }
 # A small program that starts with the remote login and writes down the keys and the clipboard it sees.
 swiftc -O "$(dirname "$0")/witness.swift" -o /tmp/witness
@@ -26,7 +27,7 @@ sudo tee /Library/LaunchAgents/test.xrd.witness.plist >/dev/null <<'XML'
 <?xml version="1.0" encoding="UTF-8"?><plist version="1.0"><dict><key>Label</key><string>test.xrd.witness</string>
 <key>ProgramArguments</key><array><string>/tmp/witness</string></array><key>RunAtLoad</key><true/><key>LimitLoadToSessionType</key><string>Aqua</string></dict></plist>
 XML
-run wait:4 shot:$out/first.ppm | tail -3; screencapture -x $out/screen.png
+run wait:4 shot:$out/first.ppm | tail -3; limit 20 screencapture -x $out/screen.png
 if [ "$user" = xrdtest ]; then
   # Another account gets its own login window, so sign in there and use that desktop.
   run wait:2 "type:$XRD_PASSWORD\n" wait:20 shot:$out/login.ppm | tail -3

@@ -112,6 +112,7 @@ jobs:
       - uses: actions/download-artifact@v7
         with: { path: in, pattern: "*mac*", merge-multiple: true }
       - run: chmod +x in/xrd-probe && Tests/mac/screensharing.sh in/xrd-probe /tmp/out
+        timeout-minutes: 14
       - uses: actions/upload-artifact@v6
         if: always()
         with: { name: screenshots-mac, path: /tmp/out }
