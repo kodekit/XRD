@@ -31,7 +31,7 @@ cat > ssh.sh <<SH
 printf '%s\n' "\$1" | exec ssh -q -i '$work/key' -p 12222 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o ConnectTimeout=3 debian@127.0.0.1 sudo -u xrd sh
 SH
 chmod +x ssh.sh
-address() { sed -n 's/.*ip_address=//p' /var/db/dhcpd_leases 2>/dev/null | head -1; }
+address() { sed -n 's/.*ip_address=//p' /var/db/dhcpd_leases 2>/dev/null | head -1 || true; }
 for i in $(seq 1 30); do ip=$(address); [ -n "$ip" ] && nc -z -G 2 "$ip" 22 2>/dev/null && break; sleep 2; done
 echo "VM address: ${ip:-none} after $((i * 2)) s"
 [ -n "$ip" ] || { cat vm.log; tail -40 serial.log; exit 1; }

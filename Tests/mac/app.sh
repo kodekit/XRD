@@ -6,24 +6,36 @@ bin="$app/Contents/MacOS/XRD"; lib=/tmp/xrd-test/library.json; in=/tmp/xrd-test/
 export LANG=en_US.UTF-8
 swiftc -O "$here/input.swift" -o $in
 mkdir -p /tmp/xrd-test/share; echo shared-by-the-mac > /tmp/xrd-test/share/hello.txt
+if [ "${GITHUB_ACTIONS:-}" = true ]; then   # a Keychain with a known password, so that the app may read what this script stores
+  kc=/tmp/xrd-test/test.keychain-db; security create-keychain -p test $kc; security set-keychain-settings $kc; security unlock-keychain -p test $kc
+  security list-keychains -s $kc; security default-keychain -s $kc
+fi
 python3 "$here/library.py" $lib
+[ "${GITHUB_ACTIONS:-}" = true ] && security set-generic-password-partition-list -s "XRD Remote Desktop" -k test \
+  -S "apple-tool:,apple:,cdhash:$(codesign -dvvv "$app" 2>&1 | sed -n 's/^CDHash=//p')" $kc >/dev/null
 failed=0; ok() { echo "PASS $1"; }; bad() { echo "FAIL $1"; failed=1; }
 shot() { screencapture -x "$out/$1.png"; }
 ui() { osascript -e "tell application \"System Events\" to tell process \"XRD\" to $1"; }
-start() { "$bin" --library $lib "$@" >>"$out/app.log" 2>&1 & pid=$!; sleep 4; ui "set frontmost to true"; sleep 1; }
+start() { "$bin" --library $lib "$@" >>"$out/app.log" 2>&1 & pid=$!; sleep 4; ui "set frontmost to true"; sleep 1
+  [ "$(ui 'count windows')" -gt 0 ] 2>/dev/null || { bad "no window with: $*"; sample $pid 1 2>/dev/null | sed -n '/Call graph/,/^$/p' | head -40 | cut -c1-220; }; }
 stop() { kill -0 $pid 2>/dev/null || bad "the app stopped by itself"; ui 'keystroke "q" using command down'; sleep 1.5; kill $pid 2>/dev/null; wait $pid 2>/dev/null; }
 
 start; ui "set position of window 1 to {200, 80}"; ui "set size of window 1 to {1400, 860}"; sleep 2; $in windows XRD
 $in click 700 190; sleep 1; shot 01-library
-$in key 40 cmd; sleep 1; shot 02-quick-connect; $in key 53; sleep 1
+$in key 40 cmd; sleep 3; shot 02-quick-connect; echo "sheets: $(ui 'count sheets of window 1')"; $in key 53; sleep 1
 $in key 43 cmd; sleep 2; shot 03-settings; $in key 13 cmd; sleep 1
-$in key 45 cmd; sleep 1.5; shot 04-new-connection; $in key 53; sleep 1
-row=0
-for view in profiles recents scan bonjour tailscale meshnet wake command transfer; do   # the sidebar, from top to bottom
-  ui "select (first row of outline 1 of scroll area 1 of group 1 of splitter group 1 of group 1 of window 1 whose value of static text 1 of UI element 1 contains \"$(case $view in profiles) echo Profiles;; recents) echo Recent;; scan) echo Scan;; bonjour) echo Bonjour;; tailscale) echo Tailscale;; meshnet) echo Meshnet;; wake) echo Wake;; command) echo Command;; transfer) echo Transfer;; esac)\")" 2>&1 | head -2
-  sleep 1.2; shot "view-$view"
-done
-ui 'get entire contents of window 1' 2>/dev/null | tr ',' '\n' | grep -iE "outline|row|sidebar" | head -20
+$in key 45 cmd; sleep 3; shot 04-new-connection; $in key 53; sleep 1
+while read -r y view; do $in click 300 $y; sleep 1.5; shot "view-$view"; done <<LIST   # the sidebar, from top to bottom
+404 profiles
+436 recents
+500 scan
+533 bonjour
+564 tailscale
+596 meshnet
+660 wake
+692 command
+724 transfer
+LIST
 stop
 [ "$vm" = - ] && exit $failed
 

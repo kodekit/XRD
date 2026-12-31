@@ -133,8 +133,20 @@ final class SessionController: NSObject, NSWindowDelegate {
     func connect() {
         reconnectTask?.cancel()
         reconnectTask = nil
-        let secret = password ?? Keychain.password(for: device.id) ?? ""
+        if let password { proceed(password); return }
+        // The Keychain may ask the user first, so read it away from the main thread.
+        if case .reconnecting = phase {} else { phase = .connecting }
+        generation += 1
+        let mine = generation, id = device.id
+        Task {
+            let secret = await Task.detached { Keychain.password(for: id) }.value ?? ""
+            if generation == mine { proceed(secret) }
+        }
+    }
+
+    private func proceed(_ secret: String) {
         if needsUserName, device.username.isEmpty || secret.isEmpty {
+            phase = .idle
             askCredentials = true
             return
         }

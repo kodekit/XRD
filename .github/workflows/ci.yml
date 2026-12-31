@@ -86,7 +86,7 @@ jobs:
       - name: The app itself
         if: always()
         run: Tests/mac/app.sh "$PWD/XRD.app" /tmp/vm /tmp/out
-      - run: cat /tmp/out/app.log /tmp/out/ui.txt; log show --last 10m --predicate 'process == "XRD"' --style compact 2>/dev/null | grep -iE "error|fault" | head -20; ls ~/Library/Logs/DiagnosticReports
+      - run: cat /tmp/out/app.log; log show --last 10m --predicate 'process == "XRD"' --style compact 2>/dev/null | grep -iE "error|fault" | head -20; ls ~/Library/Logs/DiagnosticReports
         if: always()
       - uses: actions/upload-artifact@v6
         if: always()

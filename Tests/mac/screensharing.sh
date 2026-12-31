@@ -25,18 +25,16 @@ run wait:4 shot:$out/first.ppm | tail -3; screencapture -x $out/screen.png
 if [ "$user" = xrdtest ]; then
   # Another account gets its own login window, so sign in there and use that desktop.
   run wait:2 "type:$XRD_PASSWORD\n" wait:20 shot:$out/login.ppm | tail -3
-  as() { sudo launchctl asuser "$(id -u xrdtest)" sudo -u xrdtest env LANG=$LANG "$@"; }
-else as() { "$@"; }; fi
-sudo pkill -u xrdtest "Setup Assistant"; sleep 2; as open -a Terminal; sleep 8
-run wait:3 "type:echo hello-mac > /tmp/mac-typed\n" wait:2 shot:$out/mac.ppm | tee $out/probe1.txt | tail -3
-check "typing" "$(cat /tmp/mac-typed)" hello-mac
-printf vorher | as pbcopy
-run wait:2 "copy:Von XRD ü" wait:3 > $out/probe2.txt; check "client to Mac clipboard" "$(as pbpaste)" "Von XRD ü"
-(sleep 6; printf 'Vom Mac ü' | as pbcopy) & run wait:7 "expect-clip:Vom Mac ü" > $out/probe3.txt; check "Mac to client clipboard" "$(tail -1 $out/probe3.txt)" OK
-# Command-A, Command-C in Terminal copies the visible text if the Command key arrives as Command.
-printf nothing | as pbcopy
-run wait:2 down:55 key:0 key:8 up:55 wait:2 > $out/probe4.txt
-if as pbpaste | grep -q hello-mac; then echo "PASS Command key"; else echo "FAIL Command key: $(as pbpaste | head -c 200)"; failed=1; fi
+fi
+# From here on everything happens through the client. In the Finder, Command-Shift-U opens the Utilities folder
+# and Command-O opens Terminal, so this also proves the Command key. Results are left in /tmp.
+printf '%s\n' 'pbpaste > /tmp/mac-clip' > /tmp/get.sh; printf '%s\n' "printf 'Vom Mac ü' | pbcopy" > /tmp/put.sh; chmod 644 /tmp/get.sh /tmp/put.sh
+sudo pkill -u xrdtest "Setup Assistant"; sleep 2
+run wait:2 click:900,600 wait:1 down:55 down:56 key:32 up:56 up:55 wait:4 type:term wait:1 shot:$out/finder.ppm down:55 key:31 up:55 wait:8 \
+  "type:echo hello-mac > /tmp/mac-typed\n" wait:2 shot:$out/mac.ppm | tee $out/probe1.txt | tail -3
+check "typing and Command key" "$(cat /tmp/mac-typed)" hello-mac
+run wait:2 "copy:Von XRD ü" wait:3 "type:sh /tmp/get.sh\n" wait:3 > $out/probe2.txt; check "client to Mac clipboard" "$(cat /tmp/mac-clip)" "Von XRD ü"
+run wait:2 "type:sh /tmp/put.sh\n" wait:3 "expect-clip:Vom Mac ü" shot:$out/clipboard.ppm > $out/probe3.txt; check "Mac to client clipboard" "$(tail -1 $out/probe3.txt)" OK
 XRD_PASSWORD=wrong run wait:1 | tail -2
 grep -hvE '^>' $out/probe*.txt
 exit $failed
