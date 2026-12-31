@@ -1,0 +1,15 @@
+name: ui
+on: { push: { paths: [".github/workflows/ui.yml", "Tests/mac/**"] } }
+permissions: { contents: read, actions: read }
+jobs:
+  ui:
+    runs-on: ${{ matrix.os }}
+    strategy: { fail-fast: false, matrix: { os: [macos-26-intel, macos-26] } }
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/download-artifact@v7
+        with: { path: in, name: XRD-macOS26-Intel, run-id: 52948915556, github-token: "${{ github.token }}" }
+      - run: ditto -x -k in/*.zip . && Tests/mac/app.sh "$PWD/XRD.app" - /tmp/out
+      - run: Tests/print-images.sh /tmp/out; cat /tmp/out/app.log; ls ~/Library/Logs/DiagnosticReports
+        if: always()
