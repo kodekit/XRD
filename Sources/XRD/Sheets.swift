@@ -24,7 +24,7 @@ struct QuickConnectSheet: View {
                     SecureField("Password", text: $password)
                     TextField("Display name", text: $device.name, prompt: Text("Optional, for saving"))
                 } header: { Text("Quick Connect").font(.headline) }
-            }.formStyle(.grouped).scrollDisabled(true)
+            }.formStyle(.grouped).scrollDisabled(true).scrollContentBackground(.hidden)
             HStack {
                 Button("Save…") { finish(); model.sheet = .edit(device, isNew: true) }.disabled(parsed == nil)
                 Spacer()
@@ -66,7 +66,7 @@ struct DeviceSheet: View {
     var body: some View {
         VStack(spacing: 0) {
             Text(isNew ? "New Connection" : "Edit Connection").font(.headline).padding(.top, 16)
-            Form { GeneralFields(device: $device, password: $password) }.formStyle(.grouped)
+            Form { GeneralFields(device: $device, password: $password) }.formStyle(.grouped).scrollContentBackground(.hidden)
             HStack {
                 Text(problem ?? "").font(.callout).foregroundStyle(.secondary)
                 Spacer()
@@ -157,7 +157,7 @@ struct ProfilesView: View {
     @State private var selected: Profile.ID? = Profile.balanced.id
 
     var body: some View {
-        HSplitView {
+        HStack(spacing: 0) {
             List(selection: $selected) {
                 Section("Built In") { ForEach(Profile.builtIns) { Text($0.name).tag($0.id) } }
                 Section("Custom") {
@@ -166,7 +166,8 @@ struct ProfilesView: View {
                     }
                     Button { add() } label: { Label("New from Selected", systemImage: "plus") }.buttonStyle(.plain).foregroundStyle(.secondary)
                 }
-            }.frame(minWidth: 180, idealWidth: 200, maxWidth: 260)
+            }.frame(width: 200)
+            Divider()
             if let id = selected {
                 let builtIn = Profile.builtIns.contains { $0.id == id }
                 let binding = Binding(get: { model.library.profile(id) }, set: { new in if let i = model.library.profiles.firstIndex(where: { $0.id == id }) { model.library.profiles[i] = new } })

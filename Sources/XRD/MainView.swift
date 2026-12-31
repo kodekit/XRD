@@ -11,7 +11,7 @@ struct MainView: View {
         } detail: {
             content
         }
-        .inspector(isPresented: $model.showInspector) {
+        .inspector(isPresented: Binding(get: { model.showInspector && model.showsDevices }, set: { if model.showsDevices { model.showInspector = $0 } })) {
             Group {
                 if let d = model.selected, let binding = model.binding(d.id) {
                     Inspector(device: binding).id(d.id)
@@ -48,7 +48,7 @@ struct MainView: View {
         ToolbarItemGroup(placement: .primaryAction) {
             Button { model.newDevice() } label: { Label("New Connection", systemImage: "plus") }.help("Add a computer to the library")
             Button { model.sheet = .quickConnect } label: { Label("Quick Connect", systemImage: "bolt") }.help("Connect without saving")
-            Button { model.showInspector.toggle() } label: { Label("Inspector", systemImage: "sidebar.trailing") }.help("Show or hide the inspector")
+            Button { model.showInspector.toggle() } label: { Label("Inspector", systemImage: "sidebar.trailing") }.help("Show or hide the inspector").disabled(!model.showsDevices)
         }
     }
 

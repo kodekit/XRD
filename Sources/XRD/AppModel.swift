@@ -82,6 +82,13 @@ final class AppModel {
             }
         }.filter { search.isEmpty || $0.matches(search) }
     }
+    /// The other pages use the whole width and have no inspector.
+    var showsDevices: Bool {
+        switch sidebar {
+        case .all, .favorites, .group, nil: true
+        default: false
+        }
+    }
     var selected: Device? { selection.count == 1 ? library.devices.first { $0.id == selection.first } : nil }
 
     func binding(_ id: Device.ID) -> Binding<Device>? {

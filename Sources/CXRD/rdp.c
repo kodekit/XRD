@@ -635,7 +635,8 @@ static void *session_main(void *arg) {
   if (atomic_load(&r->stopping)) {
     r->cb.state(r->cb.user, XRD_RDP_DISCONNECTED, XRD_ERR_CANCELLED, "");
   } else if (!r->connected) {
-    snprintf(text, sizeof text, "%s", freerdp_get_last_error_string(code));
+    bool unreachable = code == FREERDP_ERROR_CONNECT_FAILED || code == FREERDP_ERROR_CONNECT_TRANSPORT_FAILED;
+    snprintf(text, sizeof text, "%s", unreachable ? "No remote desktop server answered. Check the address and the port, and that Remote Desktop is on." : freerdp_get_last_error_string(code));
     r->cb.state(r->cb.user, XRD_RDP_FAILED, classify(r, code), text);
   } else if (info == ERRINFO_LOGOFF_BY_USER || info == ERRINFO_RPC_INITIATED_DISCONNECT ||
              info == ERRINFO_RPC_INITIATED_LOGOFF || info == ERRINFO_DISCONNECTED_BY_OTHER_CONNECTION) {

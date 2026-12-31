@@ -87,7 +87,7 @@ final class SessionController: NSObject, NSWindowDelegate {
     func show() {
         if window == nil {
             let host = NSHostingController(rootView: SessionView(controller: self))
-            host.sceneBridgingOptions = [.toolbars, .title]
+            host.sceneBridgingOptions = [.toolbars]
             host.sizingOptions = []
             let w = NSWindow(contentViewController: host)
             w.styleMask = [.titled, .closable, .miniaturizable, .resizable]
