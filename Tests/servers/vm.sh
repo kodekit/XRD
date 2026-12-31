@@ -20,9 +20,9 @@ printf '%s\n' "\$1" | exec ssh $options -p 12222 xrd@127.0.0.1 sh
 SH
 chmod +x ssh.sh
 forward="-L 12222:$ip:22"; for p in 3389 3391 5901 5902 5903 5904; do forward+=" -L 1$p:$ip:$p"; done
-for i in $(seq 1 60); do eval "ssh $options -f -N -o ExitOnForwardFailure=yes $forward xrd@$ip" && break; sleep 2; done
+for i in $(seq 1 60); do eval "ssh $options -f -N -o ExitOnForwardFailure=yes $forward xrd@$ip >ssh.log 2>&1 </dev/null" && break; sleep 2; done
 for i in $(seq 1 30); do
   if ./ssh.sh 'pgrep -x x11vnc >/dev/null' 2>/dev/null; then sleep 4; echo "VM ready after $SECONDS s"; exit 0; fi
   sleep 2
 done
-cat vm.log; tail -c 6000 serial.log; exit 1
+cat vm.log ssh.log; tail -c 6000 serial.log; exit 1

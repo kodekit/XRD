@@ -32,6 +32,7 @@ if [ "$user" = xrdtest ]; then
   run wait:2 "type:$XRD_PASSWORD\n" wait:20 shot:$out/login.ppm | tail -3
 fi
 for i in $(seq 1 30); do [ -f /tmp/witness-keys ] && break; sleep 2; done; echo "remote login after $((i * 2)) s"; sleep 8
+for i in 1 2 3; do run wait:1 | grep -q '^OK' && break; done; echo "desktop ready at try $i"
 run wait:3 click:900,600 wait:1 "type:Hello-26_x" wait:1 down:55 key:38 up:55 down:58 key:38 up:58 down:59 key:38 up:59 wait:2 shot:$out/mac.ppm | tee $out/probe1.txt | tail -3
 check "typing, click, Command, Option and Control" "$(cat /tmp/witness-keys)" "<click>Hello-26_x<command-j><option-j><control-j>"
 run wait:2 "copy:Von XRD ü" wait:3 > $out/probe2.txt; check "client to Mac clipboard" "$(cat /tmp/witness-clip)" "Von XRD ü"
