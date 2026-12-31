@@ -5,8 +5,8 @@ import Virtualization
 
 let folder = URL(fileURLWithPath: CommandLine.arguments[1])
 let config = VZVirtualMachineConfiguration()
-config.cpuCount = 3
-config.memorySize = 4 << 30
+config.cpuCount = Int(ProcessInfo.processInfo.environment["VM_CPUS"] ?? "2")!
+config.memorySize = 3 << 30
 let linux = VZLinuxBootLoader(kernelURL: folder.appendingPathComponent("vmlinuz"))
 linux.initialRamdiskURL = folder.appendingPathComponent("initrd")
 linux.commandLine = CommandLine.arguments[2]

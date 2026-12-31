@@ -14,7 +14,7 @@ cat > vm.entitlements <<'XML'
 XML
 say compiled
 codesign -s - -f --entitlements vm.entitlements vm
-./vm . "root=/dev/vda rw console=hvc0 init=/vm-init xrdkey=$(base64 < key.pub | tr -d '\n')" >vm.log 2>&1 & echo $! > pids
+nice -n 10 ./vm . "root=/dev/vda rw console=hvc0 init=/vm-init xrdkey=$(base64 < key.pub | tr -d '\n')" >vm.log 2>&1 & echo $! > pids
 options="-q -i '$work/key' -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o ConnectTimeout=3 -o ServerAliveInterval=3 -o ServerAliveCountMax=3 -o BatchMode=yes"
 cat > ssh.sh <<SH
 #!/bin/bash

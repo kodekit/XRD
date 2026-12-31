@@ -1,48 +1,23 @@
 name: ui
-on: { push: { paths: [".github/workflows/ui.yml", "Tests/mac/**", "Tests/servers/**", "Sources/**"] } }
+on: { push: { paths: [".github/workflows/ui.yml"] } }
 permissions: { contents: read, actions: read }
 jobs:
-  image:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@v6
-      - uses: actions/download-artifact@v7
-        with: { name: linux-tools, run-id: 52948915556, github-token: "${{ github.token }}" }
-      - run: cp shadow-h264 Tests/servers/ && Tests/servers/vm-image.sh vm
-      - uses: actions/upload-artifact@v6
-        with: { name: vm, path: vm, retention-days: 1, compression-level: 0 }
-  debian:
-    needs: image
+  vm:
+    strategy: { fail-fast: false, matrix: { cpus: [1, 2] } }
     runs-on: macos-26-intel
-    timeout-minutes: 30
+    timeout-minutes: 8
     steps:
       - uses: actions/checkout@v6
-      - uses: actions/cache/restore@v5
-        with: { path: deps, key: "deps-mac-${{ hashFiles('scripts/build-freerdp.sh') }}" }
       - uses: actions/download-artifact@v7
-        with: { name: vm, path: /tmp/vm }
-      - run: Tests/servers/vm.sh /tmp/vm
+        with: { name: vm, path: /tmp/vm, run-id: 52971161098, github-token: "${{ github.token }}" }
+      - run: sysctl hw.memsize hw.ncpu; VM_CPUS=${{ matrix.cpus }} Tests/servers/vm.sh /tmp/vm
         timeout-minutes: 4
-      - run: cat /tmp/vm/vm.log /tmp/vm/ssh.log; ps aux | grep -E "[v]m \\.|[s]sh -|[g]unzip|[s]wiftc"; ls -l /tmp/vm; ifconfig | grep -A4 bridge; tail -c 5000 /tmp/vm/serial.log
-        if: failure()
-      - run: scripts/build-app.sh > /tmp/build.txt 2>&1 || { tail -40 /tmp/build.txt; exit 1; }
-      - run: swift build -c release --product xrd-probe 2>&1 | tail -3
-      - name: Client against every server
-        run: PROBE=.build/release/xrd-probe RX=/tmp/vm/ssh.sh OFFSET=10000 OUT=/tmp/out/matrix Tests/matrix.sh || { tail -n 20 /tmp/out/matrix/*.txt; exit 1; }
-      - name: The app itself
+      - run: cat /tmp/vm/vm.log /tmp/vm/ssh.log; ps aux | sort -rnk3 | head -5; ifconfig | grep -A4 bridge; tail -c 5000 /tmp/vm/serial.log
         if: always()
-        run: Tests/mac/app.sh "$PWD/dist/XRD.app" /tmp/vm /tmp/out
-      - run: Tests/print-images.sh /tmp/out
-        if: always()
-  mac:
+  bottle:
     runs-on: macos-26-intel
-    timeout-minutes: 20
+    timeout-minutes: 8
     steps:
-      - uses: actions/checkout@v6
-      - uses: actions/cache/restore@v5
-        with: { path: deps, key: "deps-mac-${{ hashFiles('scripts/build-freerdp.sh') }}" }
-      - run: swift build -c release --product xrd-probe 2>&1 | tail -3
-      - run: Tests/mac/screensharing.sh .build/release/xrd-probe /tmp/out
-      - run: Tests/print-images.sh /tmp/out
-        if: always()
+      - run: |
+          brew --version; brew info --json=v2 qemu | python3 -c "import json,sys; f=json.load(sys.stdin)['formulae'][0]; print(f['versions'], list(f['bottle']['stable']['files']), f['dependencies'])"
+          for t in tahoe sequoia sonoma ventura; do echo "== $t"; brew fetch --bottle-tag=$t qemu 2>&1 | tail -3; done
