@@ -14,12 +14,16 @@ let system: [LinkerSetting] = [
 ]
 #else
 let deps = Context.packageDirectory + "/deps/linux-x86_64"
-// lld does not care about the order of static libraries
-let system: [LinkerSetting] = [.unsafeFlags(["-use-ld=lld"])] + ["ssl", "crypto", "z", "openh264", "icuuc", "icui18n", "turbojpeg"].map { .linkedLibrary($0) }
+let system: [LinkerSetting] = ["ssl", "crypto", "z", "openh264", "icuuc", "icui18n", "turbojpeg"].map { .linkedLibrary($0) }
 #endif
 
 let includes: [CSetting] = [.unsafeFlags(["-I\(deps)/include", "-I\(deps)/include/freerdp3", "-I\(deps)/include/winpr3"])]
+#if os(macOS)
 let freerdp: [LinkerSetting] = [.unsafeFlags(["-L\(deps)/lib"])] + ["freerdp-client3", "freerdp3", "winpr3"].map { .linkedLibrary($0) }
+#else
+// The three need each other. Do not switch to lld instead: with Swift 6.4 it breaks Codable at run time.
+let freerdp: [LinkerSetting] = [.unsafeFlags(["-L\(deps)/lib", "-Xlinker", "--start-group", "-lfreerdp-client3", "-lfreerdp3", "-lwinpr3", "-Xlinker", "--end-group"])]
+#endif
 
 #if os(macOS)
 let jpeg: [Target.Dependency] = []

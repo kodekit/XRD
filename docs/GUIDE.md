@@ -51,7 +51,7 @@ TESTED_PLACEHOLDER
 
 ## Develop
 Debian 13: install Swift 6.2 or later and
-`cmake ninja-build pkg-config libssl-dev libopenh264-dev libicu-dev zlib1g-dev libturbojpeg0-dev lld`, then run
+`cmake ninja-build pkg-config libssl-dev libopenh264-dev libicu-dev zlib1g-dev libturbojpeg0-dev`, then run
 `scripts/build-freerdp.sh && swift test`. This covers everything except the app window. The app needs a Mac.
 
 Test servers: `docker build -t xs Tests/servers && docker run -d --name xs --network host --shm-size 1g xs`, then `Tests/matrix.sh`.
