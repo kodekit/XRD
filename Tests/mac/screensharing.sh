@@ -32,7 +32,7 @@ sudo tee /Library/LaunchAgents/test.xrd.witness.plist >/dev/null <<'XML'
 <key>ProgramArguments</key><array><string>/tmp/witness</string></array><key>RunAtLoad</key><true/><key>LimitLoadToSessionType</key><string>Aqua</string></dict></plist>
 XML
 run wait:4 shot:$out/first.ppm | tail -3; limit 20 screencapture -x $out/screen.png
-if [ "$user" = xrdtest ]; then
+if [ "$user" = xrdtest ] && [ ! -e /tmp/witness-keys ]; then
   # Another account gets its own login window, so sign in there and use that desktop.
   run wait:2 "type:$XRD_PASSWORD\n" wait:20 shot:$out/login.ppm | tail -3
 fi

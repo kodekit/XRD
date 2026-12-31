@@ -18,6 +18,7 @@ Swift 5 mode, SwiftUI + AppKit, SwiftPM. FreeRDP is linked statically; the VNC c
 
 ## Rules
 - No pull requests. Work on a new branch per version, test locally or on the runner with screenshots, then push.
+- GitHub's Mac sometimes freezes in the Screen Sharing test. Run only that job again (`rerun-failed-jobs`).
 - Never call something working that was not tested. Put limits in `docs/GUIDE.md`.
 - Passwords live only in the Keychain. Never log them, or clipboard text.
 - Never open VNC ports in the background: TigerVNC locks out an address after a few connections without sign-in.
