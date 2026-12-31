@@ -23,6 +23,9 @@ jobs:
       - uses: actions/download-artifact@v7
         with: { name: vm, path: /tmp/vm }
       - run: Tests/servers/vm.sh /tmp/vm
+        timeout-minutes: 4
+      - run: cat /tmp/vm/vm.log /tmp/vm/ssh.log; ps aux | grep -E "[v]m \\.|[s]sh -|[g]unzip|[s]wiftc"; ls -l /tmp/vm; ifconfig | grep -A4 bridge; tail -c 5000 /tmp/vm/serial.log
+        if: failure()
       - run: scripts/build-app.sh > /tmp/build.txt 2>&1 || { tail -40 /tmp/build.txt; exit 1; }
       - run: swift build -c release --product xrd-probe 2>&1 | tail -3
       - name: Client against every server

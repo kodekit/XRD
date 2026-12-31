@@ -96,7 +96,7 @@ public final class VNCSession: RemoteSession, @unchecked Sendable {
         let level = major > 3 || minor >= 8 ? 8 : minor == 7 ? 7 : 3
         try stream.write(Array("RFB 003.00\(level)\n".utf8))
         try authenticate(level)
-        stream.readTimeout = max(config.timeout, isApple ? 90 : 45) * 1000
+        stream.readTimeout = max(config.timeout, 45) * 1000
 
         try stream.write([1])   // share the screen with other viewers
         let width = try stream.u16(), height = try stream.u16()
@@ -192,7 +192,7 @@ public final class VNCSession: RemoteSession, @unchecked Sendable {
             throw SessionError.protocolError("The Mac sent an unsafe key")
         }
         // The Mac prepares the desktop now, which can take longer than any network answer.
-        stream.readTimeout = max(config.timeout, 90) * 1000
+        stream.readTimeout = max(config.timeout, 45) * 1000
         try stream.write(sealed + mine)
     }
 
