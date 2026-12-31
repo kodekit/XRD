@@ -69,10 +69,11 @@ final class SessionController: NSObject, NSWindowDelegate {
         self.password = password
         self.saved = saved
         self.model = model
-        options = model.library.options(for: device)
-        scaling = options.scaling
-        level = options.quality
-        adaptive = AdaptiveController(ceiling: options.quality)
+        let o = model.library.options(for: device)
+        options = o
+        scaling = o.scaling
+        level = o.quality
+        adaptive = AdaptiveController(ceiling: o.quality)
         super.init()
         view.controller = self
     }
