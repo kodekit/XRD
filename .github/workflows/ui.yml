@@ -3,6 +3,7 @@ on: { push: { paths: [".github/workflows/ui.yml", "Tests/mac/**", "Tests/servers
 permissions: { contents: read, actions: read }
 jobs:
   debian:
+    if: false
     runs-on: macos-26-intel
     timeout-minutes: 30
     steps:
@@ -31,7 +32,6 @@ jobs:
 
   # Apple's own Screen Sharing.
   mac:
-    if: false
     runs-on: macos-26-intel
     timeout-minutes: 15
     steps:

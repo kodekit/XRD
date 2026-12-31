@@ -20,23 +20,22 @@ sudo launchctl enable system/com.apple.screensharing; sudo launchctl bootstrap s
 sleep 4
 run() { "$probe" --host "vnc://$user@127.0.0.1:5900" "$@" 2>&1; sleep 4; }
 failed=0; check() { if [ "$2" = "$3" ]; then echo "PASS $1"; else echo "FAIL $1: '$2'"; failed=1; fi; }
-rm -f /tmp/mac-typed; open -a Terminal; sleep 5
+# A small program that starts with the remote login and writes down the keys and the clipboard it sees.
+swiftc -O "$(dirname "$0")/witness.swift" -o /tmp/witness
+sudo tee /Library/LaunchAgents/test.xrd.witness.plist >/dev/null <<'XML'
+<?xml version="1.0" encoding="UTF-8"?><plist version="1.0"><dict><key>Label</key><string>test.xrd.witness</string>
+<key>ProgramArguments</key><array><string>/tmp/witness</string></array><key>RunAtLoad</key><true/><key>LimitLoadToSessionType</key><string>Aqua</string></dict></plist>
+XML
 run wait:4 shot:$out/first.ppm | tail -3; screencapture -x $out/screen.png
 if [ "$user" = xrdtest ]; then
   # Another account gets its own login window, so sign in there and use that desktop.
   run wait:2 "type:$XRD_PASSWORD\n" wait:20 shot:$out/login.ppm | tail -3
 fi
-# From here on everything happens through the client. In the Finder, Command-Shift-U opens the Utilities folder
-# and Command-O opens Terminal, so this also proves the Command key. Results are left in /tmp.
-printf '%s\n' 'pbpaste > /tmp/mac-clip' > /tmp/get.sh; printf '%s\n' "printf 'Vom Mac ü' | pbcopy" > /tmp/put.sh; chmod 644 /tmp/get.sh /tmp/put.sh
-sleep 25; sudo pkill -u xrdtest "Setup Assistant"; sleep 2
-run wait:5 click:900,600 wait:1 down:55 down:56 key:32 up:56 up:55 wait:4 type:term wait:1 shot:$out/finder.ppm down:55 key:31 up:55 wait:8 \
-  "type:echo hello-mac > /tmp/mac-typed\n" wait:2 shot:$out/mac.ppm | tee $out/probe1.txt | tail -3
-check "typing and Command key" "$(cat /tmp/mac-typed)" hello-mac
-run wait:2 "copy:Von XRD ü" wait:3 "type:sh /tmp/get.sh\n" wait:3 > $out/probe2.txt; check "client to Mac clipboard" "$(cat /tmp/mac-clip)" "Von XRD ü"
-run wait:2 "type:sh /tmp/put.sh\n" wait:3 "expect-clip:Vom Mac ü" shot:$out/clipboard.ppm > $out/probe3.txt; check "Mac to client clipboard" "$(tail -1 $out/probe3.txt)" OK
+for i in $(seq 1 30); do [ -f /tmp/witness-keys ] && break; sleep 2; done; echo "remote login after $((i * 2)) s"; sleep 8
+run wait:3 click:900,600 wait:1 "type:Hello-26_x" wait:1 down:55 key:38 up:55 down:58 key:38 up:58 down:59 key:38 up:59 wait:2 shot:$out/mac.ppm | tee $out/probe1.txt | tail -3
+check "typing, click, Command, Option and Control" "$(cat /tmp/witness-keys)" "<click>Hello-26_x<command-j><option-j><control-j>"
+run wait:2 "copy:Von XRD ü" wait:3 > $out/probe2.txt; check "client to Mac clipboard" "$(cat /tmp/witness-clip)" "Von XRD ü"
+(sleep 8; printf 'Vom Mac ü €' > /tmp/witness-put) & run wait:9 "expect-clip:Vom Mac ü €" shot:$out/clipboard.ppm > $out/probe3.txt; check "Mac to client clipboard" "$(tail -1 $out/probe3.txt)" OK
 XRD_PASSWORD=wrong run wait:1 | tail -2
 grep -hvE '^>' $out/probe*.txt
-echo "--- log"; log show --last 6m --style compact --predicate '(process CONTAINS[c] "screensharing" OR process == "tccd") AND (eventMessage CONTAINS[c] "PostEvent" OR eventMessage CONTAINS[c] "control" OR eventMessage CONTAINS[c] "event" OR eventMessage CONTAINS[c] "clipboard" OR eventMessage CONTAINS[c] "pasteboard")' 2>/dev/null | grep -i screensharing | cut -c1-330 | awk '!seen[substr($0,60)]++' | head -70
-ps aux | grep -iE "screenshar|loginwindow|Finder.app" | grep -v grep | cut -c1-150
 exit $failed
