@@ -29,6 +29,7 @@
 #include <freerdp/transport_io.h>
 #include <freerdp/version.h>
 #include <winpr/clipboard.h>
+#include <winpr/sysinfo.h>
 #include <winpr/string.h>
 #include <winpr/synch.h>
 #include <winpr/user.h>
@@ -79,12 +80,17 @@ struct xrd_rdp {
   bool certificate_rejected, connected, suppressed;
   CliprdrClientContext *clipboard;
   bool clipboard_ready;
-  char *local_text;
-  size_t local_len;
   DispClientContext *display;
   bool display_ready;
   uint32_t want_w, want_h, want_scale;
-  uint32_t requested_format;
+
+  // Shared with the thread of the clipboard channel
+  pthread_mutex_t clip_lock;
+  char *local_text;
+  size_t local_len;
+  atomic_bool requested;             // we asked for the remote text
+  atomic_int offer_tries, ask_tries; // attempts left while Windows reports a busy clipboard
+  atomic_bool offer_again, ask_again;
 };
 
 static xrd_rdp *owner_of(rdpContext *context) { return ((xrd_context *)context)->owner; }
@@ -128,13 +134,34 @@ static void free_list(cmd *m) {
 
 // ---- Clipboard -----------------------------------------------------------------------------
 
+#define CLIPBOARD_TRIES 8
+#define CLIPBOARD_RETRY_MS 250
+
 static UINT send_format_list(xrd_rdp *r) {
   CLIPRDR_FORMAT format = {.formatId = TEXT_FORMAT, .formatName = NULL};
   CLIPRDR_FORMAT_LIST list = {0};
   list.common.msgType = CB_FORMAT_LIST;
+  pthread_mutex_lock(&r->clip_lock);
   list.numFormats = r->local_text ? 1 : 0;
+  pthread_mutex_unlock(&r->clip_lock);
   list.formats = &format;
   return r->clipboard->ClientFormatList(r->clipboard, &list);
+}
+
+static UINT request_text(xrd_rdp *r) {
+  CLIPRDR_FORMAT_DATA_REQUEST req = {0};
+  req.common.msgType = CB_FORMAT_DATA_REQUEST;
+  req.requestedFormatId = TEXT_FORMAT;
+  atomic_store(&r->requested, true);
+  return r->clipboard->ClientFormatDataRequest(r->clipboard, &req);
+}
+
+// Windows refuses while any program has its clipboard open, so ask again a moment later.
+static bool retry_clipboard(xrd_rdp *r) {
+  bool offer = atomic_exchange(&r->offer_again, false), ask = atomic_exchange(&r->ask_again, false);
+  if (!r->clipboard || !r->clipboard_ready) return true;
+  if (offer && send_format_list(r) != CHANNEL_RC_OK) return false;
+  return !ask || request_text(r) == CHANNEL_RC_OK;
 }
 
 static UINT on_monitor_ready(CliprdrClientContext *c, const CLIPRDR_MONITOR_READY *ready) {
@@ -168,19 +195,22 @@ static UINT on_server_formats(CliprdrClientContext *c, const CLIPRDR_FORMAT_LIST
   ok.common.msgFlags = CB_RESPONSE_OK;
   UINT rc = c->ClientFormatListResponse(c, &ok);
   if (rc != CHANNEL_RC_OK) return rc;
+  atomic_store(&r->ask_again, false);
   for (UINT32 i = 0; i < list->numFormats; i++) {
     if (list->formats[i].formatId != TEXT_FORMAT) continue;
-    CLIPRDR_FORMAT_DATA_REQUEST req = {0};
-    req.common.msgType = CB_FORMAT_DATA_REQUEST;
-    req.requestedFormatId = TEXT_FORMAT;
-    r->requested_format = TEXT_FORMAT;
-    return c->ClientFormatDataRequest(c, &req);
+    atomic_store(&r->offer_again, false);  // the remote text is newer than ours
+    atomic_store(&r->ask_tries, CLIPBOARD_TRIES);
+    return request_text(r);
   }
   return CHANNEL_RC_OK;
 }
 
 static UINT on_formats_response(CliprdrClientContext *c, const CLIPRDR_FORMAT_LIST_RESPONSE *resp) {
-  (void)c; (void)resp;
+  xrd_rdp *r = c->custom;
+  if (!(resp->common.msgFlags & CB_RESPONSE_OK) && atomic_fetch_sub(&r->offer_tries, 1) > 0) {
+    atomic_store(&r->offer_again, true);
+    SetEvent(r->wake);
+  }
   return CHANNEL_RC_OK;
 }
 
@@ -191,6 +221,7 @@ static UINT on_data_request(CliprdrClientContext *c, const CLIPRDR_FORMAT_DATA_R
   resp.common.msgType = CB_FORMAT_DATA_RESPONSE;
   resp.common.msgFlags = CB_RESPONSE_FAIL;
   WCHAR *wide = NULL;
+  pthread_mutex_lock(&r->clip_lock);
   if (req->requestedFormatId == TEXT_FORMAT && r->local_text) {
     size_t extra = 0;
     for (size_t i = 0; i < r->local_len; i++) if (r->local_text[i] == '\n') extra++;
@@ -211,6 +242,7 @@ static UINT on_data_request(CliprdrClientContext *c, const CLIPRDR_FORMAT_DATA_R
       }
     }
   }
+  pthread_mutex_unlock(&r->clip_lock);
   UINT rc = c->ClientFormatDataResponse(c, &resp);
   free(wide);
   return rc;
@@ -218,9 +250,12 @@ static UINT on_data_request(CliprdrClientContext *c, const CLIPRDR_FORMAT_DATA_R
 
 static UINT on_data_response(CliprdrClientContext *c, const CLIPRDR_FORMAT_DATA_RESPONSE *resp) {
   xrd_rdp *r = c->custom;
-  uint32_t format = r->requested_format;
-  r->requested_format = 0;
-  if (format != TEXT_FORMAT || !(resp->common.msgFlags & CB_RESPONSE_OK) || !resp->requestedFormatData) return CHANNEL_RC_OK;
+  if (!atomic_exchange(&r->requested, false)) return CHANNEL_RC_OK;
+  if (!(resp->common.msgFlags & CB_RESPONSE_OK)) {
+    if (atomic_fetch_sub(&r->ask_tries, 1) > 0) { atomic_store(&r->ask_again, true); SetEvent(r->wake); }
+    return CHANNEL_RC_OK;
+  }
+  if (!resp->requestedFormatData) return CHANNEL_RC_OK;
   if (resp->common.dataLen > CLIPBOARD_LIMIT) return CHANNEL_RC_OK;
   size_t chars = resp->common.dataLen / sizeof(WCHAR);
   WCHAR *wide = calloc(chars + 1, sizeof(WCHAR));  // aligned copy, always terminated
@@ -516,10 +551,15 @@ static bool run_commands(xrd_rdp *r) {
         send_layout(r);
         break;
       case CMD_CLIPBOARD:
+        pthread_mutex_lock(&r->clip_lock);
         free(r->local_text);
         r->local_text = m->text;
         r->local_len = m->len;
         m->text = NULL;
+        pthread_mutex_unlock(&r->clip_lock);
+        atomic_store(&r->ask_again, false);  // our text is newer than the remote one
+        atomic_store(&r->offer_again, false);
+        atomic_store(&r->offer_tries, CLIPBOARD_TRIES);
         if (r->clipboard && r->clipboard_ready) (void)send_format_list(r);
         break;
       case CMD_SUPPRESS:
@@ -564,19 +604,25 @@ static void *session_main(void *arg) {
   xrd_rdp *r = arg;
   freerdp *instance = r->context->instance;
   bool lost = false;
+  UINT64 retry_at = 0;
   bool ok = freerdp_connect(instance);
   while (ok && !atomic_load(&r->stopping) && !freerdp_shall_disconnect_context(r->context)) {
     HANDLE handles[MAXIMUM_WAIT_OBJECTS];
     handles[0] = r->wake;
     DWORD n = freerdp_get_event_handles(r->context, handles + 1, MAXIMUM_WAIT_OBJECTS - 1);
     if (n == 0) { lost = true; break; }
-    DWORD status = WaitForMultipleObjects(n + 1, handles, FALSE, 1000);
+    DWORD status = WaitForMultipleObjects(n + 1, handles, FALSE, retry_at ? 50 : 1000);
     if (status == WAIT_FAILED) { lost = true; break; }
     if (WaitForSingleObject(r->wake, 0) == WAIT_OBJECT_0) {
       ResetEvent(r->wake);
       if (!run_commands(r)) { lost = true; break; }
     }
     if (!freerdp_check_event_handles(r->context)) { lost = true; break; }
+    if (!retry_at && (atomic_load(&r->offer_again) || atomic_load(&r->ask_again))) retry_at = GetTickCount64() + CLIPBOARD_RETRY_MS;
+    if (retry_at && GetTickCount64() >= retry_at) {
+      retry_at = 0;
+      if (!retry_clipboard(r)) { lost = true; break; }
+    }
     update_stats(r);
   }
 
@@ -711,6 +757,7 @@ xrd_rdp *xrd_rdp_start(const xrd_rdp_config *config, const xrd_rdp_callbacks *ca
   r->stats.rtt_ms = -1;
   pthread_mutex_init(&r->queue_lock, NULL);
   pthread_mutex_init(&r->stats_lock, NULL);
+  pthread_mutex_init(&r->clip_lock, NULL);
   r->wake = CreateEvent(NULL, TRUE, FALSE, NULL);
 
   RDP_CLIENT_ENTRY_POINTS entry = {0};
@@ -728,6 +775,7 @@ xrd_rdp *xrd_rdp_start(const xrd_rdp_config *config, const xrd_rdp_callbacks *ca
   if (r->wake) CloseHandle(r->wake);
   pthread_mutex_destroy(&r->queue_lock);
   pthread_mutex_destroy(&r->stats_lock);
+  pthread_mutex_destroy(&r->clip_lock);
   free(r);
   return NULL;
 }
@@ -745,6 +793,7 @@ void xrd_rdp_stop(xrd_rdp *r) {
   free(r->local_text);
   pthread_mutex_destroy(&r->queue_lock);
   pthread_mutex_destroy(&r->stats_lock);
+  pthread_mutex_destroy(&r->clip_lock);
   free(r);
 }
 
