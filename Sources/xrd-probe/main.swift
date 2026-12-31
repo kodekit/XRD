@@ -22,7 +22,7 @@ guard let address = opts["host"], let parsed = HostParser.parse(address), let pr
                      [--size WxH] [--h264 0|1] [--folder path] step...
            xrd-probe --tailscale 1    lists the computers in your tailnet
     The password comes from XRD_PASSWORD.
-    steps: wait:SECONDS  shot:FILE.ppm  type:TEXT  key:CODE  click:X,Y  copy:TEXT  expect-clip:TEXT  size:WxH  quality:NAME  expect-size:WxH  hide  show
+    steps: wait:SECONDS  shot:FILE.ppm  type:TEXT  key:CODE  click:X,Y  copy:TEXT  expect-clip:TEXT  size:WxH  quality:NAME  expect-size:WxH  hide  show  adaptive:SECONDS
     """)
     exit(2)
 }
@@ -118,6 +118,16 @@ for step in steps {
     case "size": let s = size(value); session.requestSize(width: s.0, height: s.1, scalePercent: 100)
     case "expect-size": let s = size(value); if !until(8, { session.framebuffer.size == s }) { fail("size is \(session.framebuffer.size)") }
     case "quality": session.setQuality(quality(value))
+    case "adaptive":   // the same loop as in the app, once a second
+        guard let vnc = session as? VNCSession else { fail("adaptive quality is for VNC") }
+        var control = AdaptiveController(ceiling: q), before = session.stats
+        for second in 1...Int(value)! {
+            Thread.sleep(forTimeInterval: 1)
+            let now = session.stats, slowest = vnc.takeReceiveTime()
+            if let new = control.sample(latency: now.latency, receiveTime: slowest) { session.setQuality(new) }
+            print(second, control.level.title, "\((now.bytesIn - before.bytesIn) / 1000) KB/s, \(now.frames - before.frames) updates, slowest \(Int(slowest)) ms, latency \(Int(now.latency ?? 0)) ms")
+            before = now
+        }
     case "hide": session.setVisible(false)
     case "show": session.setVisible(true)
     case "stats": print(session.stats)

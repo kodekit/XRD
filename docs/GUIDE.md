@@ -57,7 +57,8 @@ The x11vnc of Debian 13 receives text but does not pass it on to its programs. U
 | Debian 13: xrdp, TigerVNC with password, TLS and no password | pass |
 | Debian 13 over Tailscale (private Headscale server), VNC and RDP | pass |
 | Mac Screen Sharing on macOS 26: sign-in, picture, keyboard | pass, clipboard still open |
-| The app window, H.264 on the Mac, slow network, SSH tunnel, shared folder | tests written, not run yet |
+| Adaptive quality for VNC at 400 KB/s under constant change: Best to Low in 6 s, 1 to 8 updates per second, back to Best 24 s after the load | pass |
+| The app window, H.264 on the Mac, SSH tunnel, shared folder | tests written, not run yet |
 
 These checks used the command-line client `xrd-probe`, which shares the connection engine with the app.
 
