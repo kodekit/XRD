@@ -1,18 +1,7 @@
 name: try
-on: { push: { paths: [".github/workflows/try.yml", "Tests/mac/screensharing.sh", "Tests/windows/**"] } }
+on: { push: { paths: [".github/workflows/try.yml", "Tests/windows/**"] } }
 permissions: { contents: read, actions: read }
 jobs:
-  mac:
-    runs-on: macos-26-intel
-    timeout-minutes: 8
-    steps:
-      - uses: actions/checkout@v6
-      - uses: actions/download-artifact@v7
-        with: { path: in, name: probe-mac, run-id: 52927387260, github-token: "${{ github.token }}" }
-      - run: chmod +x in/xrd-probe && Tests/mac/screensharing.sh in/xrd-probe /tmp/out
-      - run: Tests/print-images.sh /tmp/out; launchctl print gui/$(id -u) | grep -i screenshar; log show --last 5m --predicate 'process CONTAINS "screensharing"' --style compact 2>/dev/null | grep -iE "auth|tcc|deny|error" | tail -30 | cut -c1-250
-        if: always()
-
   # Windows Remote Desktop with a password sign-in, clipboard and typing.
   windows:
     runs-on: windows-latest

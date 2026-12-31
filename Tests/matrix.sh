@@ -8,7 +8,7 @@ run() { # name password url display remote-to-local-text options...
   local n=$1 pw=$2 proto=$3 port=$4 d=$5 back=$6; shift 6
   $RX "rm -f /tmp/typed-$n /tmp/clip-$n; export DISPLAY=$d; (sleep 5; for i in 1 2 3 4 5 6 7 8; do timeout 1 xclip -o -selection clipboard > /tmp/clip-$n 2>/tmp/err-$n; grep -q Mac /tmp/clip-$n && break; sleep 1; done; printf %s '$back' | xclip -i -selection clipboard) >/dev/null 2>&1 &"
   local expect=(); [ -n "$back" ] && expect=("expect-clip:$back")
-  XRD_PASSWORD=$pw "$PROBE" --host "$proto:$((port + OFFSET))" "$@" "wait:$([ $n = xrdp ] && echo 8 || echo 4)" click:300,200 "type:echo hello-$n > /tmp/typed-$n\n" "copy:Hallo vom Mac $n €ü" wait:7 "${expect[@]}" "shot:$OUT/$n.ppm" > "$OUT/$n.txt" 2>&1
+  XRD_PASSWORD=$pw "$PROBE" --host "$proto:$((port + OFFSET))" "$@" "wait:$([ $n = xrdp ] && echo 8 || echo 4)" click:300,200 wait:1 "type:echo hello-$n > /tmp/typed-$n\n" "copy:Hallo vom Mac $n €ü" wait:7 "${expect[@]}" "shot:$OUT/$n.ppm" > "$OUT/$n.txt" 2>&1
   local r t c; r=$(tail -1 "$OUT/$n.txt"); t=$($RX "cat /tmp/typed-$n"); c=$($RX "if [ $n = x11vnc ]; then iconv -f latin1 -t utf8 /tmp/clip-$n; else cat /tmp/clip-$n; fi")
   local want="Hallo vom Mac $n €ü"; [ "$n" = x11vnc ] && want="Hallo vom Mac $n ?ü"   # Latin-1 only
   # Debian 13's x11vnc receives the text but does not hand it to X programs, so only check that it arrived.
