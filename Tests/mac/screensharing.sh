@@ -6,9 +6,15 @@ set -u
 probe="$1"; out="$2"; mkdir -p "$out"; export LANG=en_US.UTF-8 XRD_PASSWORD='Xrd-Mac-2026'
 sudo sysadminctl -addUser xrdtest -fullName "XRD Test" -password "$XRD_PASSWORD" -admin 2>&1 | tail -1
 sudo sysadminctl -adminUser xrdtest -adminPassword "$XRD_PASSWORD" -resetPasswordFor "$USER" -newPassword "$XRD_PASSWORD" 2>&1 | tail -2
+sleep 3
 user=$USER; dscl . -authonly "$USER" "$XRD_PASSWORD" >/dev/null 2>&1 || user=xrdtest
 echo "signing in as $user"
 sudo /System/Library/CoreServices/RemoteManagement/ARDAgent.app/Contents/Resources/kickstart -activate -configure -access -on -privs -all -restart -agent >/dev/null
+# Without these two permissions macOS sends a black screen and ignores the keyboard. People grant them by
+# switching on Screen Sharing in System Settings, which a script cannot do.
+for service in ScreenCapture PostEvent; do
+  sudo sqlite3 "/Library/Application Support/com.apple.TCC/TCC.db" "INSERT OR REPLACE INTO access (service, client, client_type, auth_value, auth_reason, auth_version) VALUES ('kTCCService$service', 'com.apple.screensharing.agent', 0, 2, 4, 1)"
+done
 sudo launchctl enable system/com.apple.screensharing; sudo launchctl bootstrap system /System/Library/LaunchDaemons/com.apple.screensharing.plist 2>/dev/null
 sleep 4
 run() { "$probe" --host "vnc://$user@127.0.0.1:5900" "$@" 2>&1; sleep 4; }
