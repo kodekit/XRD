@@ -1,6 +1,6 @@
 # Prepares a throwaway Windows machine for the RDP test: a local test user and a script that runs in the session.
 if ($env:GITHUB_ACTIONS -ne 'true') { throw 'Run this only on a GitHub runner.' }
-$password = ConvertTo-SecureString 'Xrd-Win-2026!' -AsPlainText -Force
+$password = ConvertTo-SecureString 'Remote-Pw-2026!' -AsPlainText -Force
 New-LocalUser xrd -Password $password -PasswordNeverExpires | Out-Null
 Add-LocalGroupMember 'Remote Desktop Users' xrd
 New-Item -ItemType Directory -Force C:\xrd | Out-Null

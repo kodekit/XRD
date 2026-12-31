@@ -3,7 +3,7 @@
 mkdir -p out; chmod +x in/xrd-probe
 host=$(ip route | awk '/default/{print $3; exit}')
 for h in $host 127.0.0.1; do timeout 3 bash -c "</dev/tcp/$h/3389" 2>/dev/null && break; done
-export XRD_PASSWORD='Xrd-Win-2026!'
+export XRD_PASSWORD='Remote-Pw-2026!'
 # The first sign-in creates the user's profile, which takes a while.
 in/xrd-probe --host "rdp://xrd@$h:3389" wait:45 shot:out/windows-1.ppm "type:hello-windows\n" "copy:Von XRD €ü" "expect-clip:Von Windows €ü" shot:out/windows-2.ppm stats
 r=$?

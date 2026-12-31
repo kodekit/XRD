@@ -1,5 +1,5 @@
 name: try
-on: { push: { paths: [".github/workflows/try.yml", "Tests/mac/screensharing.sh"] } }
+on: { push: { paths: [".github/workflows/try.yml", "Tests/mac/screensharing.sh", "Tests/windows/**"] } }
 permissions: { contents: read, actions: read }
 jobs:
   mac:
@@ -11,4 +11,34 @@ jobs:
         with: { path: in, name: probe-mac, run-id: 52927387260, github-token: "${{ github.token }}" }
       - run: chmod +x in/xrd-probe && Tests/mac/screensharing.sh in/xrd-probe /tmp/out
       - run: Tests/print-images.sh /tmp/out; launchctl print gui/$(id -u) | grep -i screenshar; log show --last 5m --predicate 'process CONTAINS "screensharing"' --style compact 2>/dev/null | grep -iE "auth|tcc|deny|error" | tail -30 | cut -c1-250
+        if: always()
+
+  # Windows Remote Desktop with a password sign-in, clipboard and typing.
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/download-artifact@v7
+        with: { name: linux-tools, path: in, run-id: 52930237221, github-token: "${{ github.token }}" }
+      - run: Tests/windows/setup.ps1
+        shell: powershell
+      - name: Linux on Windows
+        shell: pwsh
+        run: |
+          wsl --install -d Ubuntu-24.04 --no-launch
+          wsl -d Ubuntu-24.04 -u root -- sh -c 'apt-get update -qq && apt-get install -y -qq libssl3t64 libicu74 libopenh264-7 libturbojpeg zlib1g imagemagick >/dev/null; ip route; uname -r'
+      - name: Remote Desktop
+        shell: pwsh
+        run: |
+          wsl -d Ubuntu-24.04 -u root -- bash Tests/windows/probe.sh
+          $code = $LASTEXITCODE
+          Get-Content C:\xrd\typed.txt, C:\xrd\clip.txt -Encoding utf8
+          if ($code) { exit $code }
+          if ((Get-Content C:\xrd\typed.txt).Trim() -ne 'hello-windows') { throw 'typing failed' }
+          if ((Get-Content C:\xrd\clip.txt -Raw -Encoding utf8) -ne "Von XRD €ü") { throw 'clipboard to Windows failed' }
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with: { name: screenshots-windows, path: out }
+      - run: wsl -d Ubuntu-24.04 -u root -- bash Tests/print-images.sh out
         if: always()

@@ -1,5 +1,5 @@
 name: ci
-on: { push: { branches-ignore: [main], paths-ignore: ["**.md", "docs/**", ".github/workflows/try.yml", "Tests/mac/screensharing.sh"] }, workflow_dispatch: {} }
+on: { push: { branches-ignore: [main], paths-ignore: ["**.md", "docs/**", ".github/workflows/try.yml", "Tests/mac/screensharing.sh", "Tests/windows/**"] }, workflow_dispatch: {} }
 permissions: { contents: read }
 
 jobs:

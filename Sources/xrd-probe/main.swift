@@ -70,7 +70,7 @@ session.start { e in
     }
 }
 func fail(_ s: String) -> Never { print("FAIL \(s)"); session.stop(); exit(1) }
-if up.wait(timeout: .now() + 40) == .timedOut { fail("no answer after 40 seconds: \(session.stats)") }
+if up.wait(timeout: .now() + 70) == .timedOut { fail("no answer after 70 seconds: \(session.stats)") }
 if let e = state.lock.withLock({ state.ended }) { fail(e.message) }
 
 func until(_ seconds: Double, _ test: () -> Bool) -> Bool {
