@@ -82,6 +82,10 @@ final class SessionController: NSObject, NSWindowDelegate {
     var adaptiveIsActive: Bool { options.adaptive && device.proto == .vnc && options.vnc.encoding.allowsQuality }
     private var needsUserName: Bool { device.proto == .rdp }
 
+    /// An SSH tunnel protects a server that has no encryption of its own.
+    var isEncrypted: Bool { stats.encrypted || !device.sshTunnel.isEmpty }
+    var securityText: String { device.sshTunnel.isEmpty ? stats.security : "SSH tunnel through \(device.sshTunnel). " + stats.security }
+
     // MARK: Window
 
     func show() {
@@ -92,7 +96,6 @@ final class SessionController: NSObject, NSWindowDelegate {
             let w = NSWindow(contentViewController: host)
             w.styleMask = [.titled, .closable, .miniaturizable, .resizable]
             w.title = device.displayName
-            w.subtitle = "\(device.proto.title) · \(device.host)"
             w.tabbingMode = .preferred
             w.tabbingIdentifier = "xrd.session"
             w.collectionBehavior = [.fullScreenPrimary]
@@ -235,7 +238,8 @@ final class SessionController: NSObject, NSWindowDelegate {
         tunnel = nil
         trust?.request.reply(false)
         trust = nil
-        if old != nil || oldTunnel != nil { DispatchQueue.global().async { old?.stop(); oldTunnel?.close() } }
+        oldTunnel?.close()   // here and not in the background, so that ssh also ends when the app quits
+        if let old { DispatchQueue.global().async { old.stop() } }
     }
 
     func disconnect() {

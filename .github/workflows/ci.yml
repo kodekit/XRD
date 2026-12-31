@@ -68,24 +68,32 @@ jobs:
           PROBE=./xrd-probe Tests/matrix.sh || { tail -n 20 /tmp/matrix/*.txt; exit 1; }
       - name: Tailscale
         run: Tests/tailscale.sh ./xrd-probe
+      - run: Tests/servers/vm-image.sh vm
+      - uses: actions/upload-artifact@v6
+        with: { name: vm, path: vm, retention-days: 3, compression-level: 0 }
 
-  # The Mac app and client against a Debian 13 virtual machine.
+  # The Mac app and client against Debian 13 in an emulated machine (Docker does not run on GitHub's Macs).
   debian:
-    needs: [build, linux]
+    needs: [build, servers]
     runs-on: macos-26-intel
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v6
       - uses: actions/download-artifact@v7
-        with: { path: in }
-      - run: |
-          ditto -x -k in/XRD-macOS26-Intel/*.zip .; chmod +x in/probe-mac/xrd-probe
-          mkdir -p /tmp/vm && cp in/linux-tools/shadow-h264 /tmp/vm/ && Tests/servers/vm.sh /tmp/vm
+        with: { path: in, pattern: "{XRD-macOS26-Intel,probe-mac,vm}" }
+      - run: ditto -x -k in/XRD-macOS26-Intel/*.zip . && chmod +x in/probe-mac/xrd-probe
+      - name: QEMU
+        run: |   # Homebrew has no ready-made QEMU for Intel Macs. This one is from nixpkgs 25.11.
+          curl -fsSL https://releases.nixos.org/nix/nix-2.31.2/install | sh -s -- --daemon --yes >/tmp/nix.txt 2>&1 || { tail -20 /tmp/nix.txt; exit 1; }
+          q=/nix/store/d1xi9w0pbkqh2xsj1r75j0nsz8jqjpda-qemu-10.1.5
+          sudo -H /nix/var/nix/profiles/default/bin/nix-store --realise "$q" --max-jobs 0 2>&1 | tail -1
+          "$q/bin/qemu-system-x86_64" --version; echo "$q/bin" >> "$GITHUB_PATH"
+      - run: Tests/servers/vm.sh "$PWD/in/vm"
       - name: Client against every server
-        run: PROBE=in/probe-mac/xrd-probe RX=/tmp/vm/ssh.sh OFFSET=10000 OUT=/tmp/out/matrix Tests/matrix.sh || { tail -n 20 /tmp/out/matrix/*.txt; exit 1; }
+        run: PROBE=in/probe-mac/xrd-probe RX="$PWD/in/vm/ssh.sh" OFFSET=10000 OUT=/tmp/out/matrix Tests/matrix.sh || { tail -n 20 /tmp/out/matrix/*.txt; exit 1; }
       - name: The app itself
         if: always()
-        run: Tests/mac/app.sh "$PWD/XRD.app" /tmp/vm /tmp/out
+        run: Tests/mac/app.sh "$PWD/XRD.app" "$PWD/in/vm" /tmp/out
       - run: cat /tmp/out/app.log; log show --last 10m --predicate 'process == "XRD"' --style compact 2>/dev/null | grep -iE "error|fault" | head -20; ls ~/Library/Logs/DiagnosticReports
         if: always()
       - uses: actions/upload-artifact@v6
@@ -98,7 +106,7 @@ jobs:
   mac:
     needs: build
     runs-on: macos-26-intel
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v6
       - uses: actions/download-artifact@v7
@@ -134,6 +142,7 @@ jobs:
           Get-ChildItem C:\xrd\*.txt | ForEach-Object { $_.Name; Get-Content $_ -Encoding utf8 }
           if ($code) { exit $code }
           if ((Get-Content C:\xrd\typed.txt).Trim() -ne 'hello-windows') { throw 'typing failed' }
+          if ((Get-Content C:\xrd\folder.txt).Trim() -ne 'shared-by-the-client') { throw 'shared folder failed' }
           if ((Get-Content C:\xrd\clip.txt -Raw -Encoding utf8) -ne "Von XRD €ü") { throw 'clipboard to Windows failed' }
       - uses: actions/upload-artifact@v6
         if: always()

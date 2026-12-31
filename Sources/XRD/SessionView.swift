@@ -76,7 +76,7 @@ struct SessionView: View {
                     }
                 }
             } label: { Label("Display", systemImage: "rectangle.arrowtriangle.2.inward") }
-                .help("Scaling and resolution")
+                .help("Scaling and resolution").accessibilityLabel("Display")
 
             Menu {
                 Picker("Quality", selection: Binding(get: { controller.options.quality }, set: { controller.setQuality($0) })) { ForEach(Quality.allCases) { Text($0.title).tag($0) } }.pickerStyle(.inline)
@@ -88,7 +88,7 @@ struct SessionView: View {
                     Text("Changing the quality reconnects. The RDP server adapts to the network by itself.")
                 }
             } label: { Label("Quality: \(controller.level.title)", systemImage: "dial.medium") }
-                .help("Picture quality")
+                .help("Picture quality").accessibilityLabel("Quality: \(controller.level.title)")
 
             Menu {
                 Toggle("Pause", isOn: $controller.clipboardPaused).disabled(controller.options.clipboard == .off)
@@ -99,7 +99,7 @@ struct SessionView: View {
                     Button("Open System Settings") { NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension")!) }
                 }
             } label: { Label("Clipboard", systemImage: controller.clipboardState == .active ? "doc.on.clipboard.fill" : "doc.on.clipboard") }
-                .help(controller.clipboardState.text)
+                .help(controller.clipboardState.text).accessibilityLabel("Clipboard")
 
             Menu {
                 Toggle("Send Mac Shortcuts to Remote", isOn: $controller.captureKeys)
@@ -107,12 +107,12 @@ struct SessionView: View {
                 Divider()
                 Text("⌃⌥⌘K switches this from the keyboard. macOS keeps ⌘Tab and ⌘Space for itself.")
             } label: { Label("Keyboard", systemImage: controller.captureKeys ? "keyboard.fill" : "keyboard") }
-                .help("Keyboard")
+                .help("Keyboard").accessibilityLabel("Keyboard")
 
-            Button { controller.toggleFullScreen() } label: { Label("Full Screen", systemImage: "arrow.up.left.and.arrow.down.right") }.help("Full screen (⌃⌥⌘F)")
-            Button { controller.reconnect() } label: { Label("Reconnect", systemImage: "arrow.clockwise") }.help("Reconnect")
+            Button { controller.toggleFullScreen() } label: { Label("Full Screen", systemImage: "arrow.up.left.and.arrow.down.right") }.help("Full screen (⌃⌥⌘F)").accessibilityLabel("Full Screen")
+            Button { controller.reconnect() } label: { Label("Reconnect", systemImage: "arrow.clockwise") }.help("Reconnect").accessibilityLabel("Reconnect")
             Button { controller.showInfo.toggle() } label: { Label("Session Information", systemImage: "info.circle") }
-                .help("Session information")
+                .help("Session information").accessibilityLabel("Session Information")
                 .popover(isPresented: $controller.showInfo) { SessionInfo(controller: controller) }
         }
         ToolbarItem(placement: .status) { StatusText(controller: controller) }
@@ -125,8 +125,9 @@ private struct StatusText: View {
         if controller.phase == .connected {
             let latency = controller.stats.latency.map { "\(Int($0.rounded())) ms" }
             HStack(spacing: 8) {
-                Image(systemName: controller.stats.encrypted ? "lock.fill" : "lock.open").foregroundStyle(controller.stats.encrypted ? Color.secondary : Color.orange).help(controller.stats.security)
-                Text(["\(Int(controller.remoteSize.width)) × \(Int(controller.remoteSize.height))", latency].compactMap { $0 }.joined(separator: " · ")).monospacedDigit()
+                Image(systemName: controller.isEncrypted ? "lock.fill" : "lock.open").foregroundStyle(controller.isEncrypted ? Color.secondary : Color.orange)
+                    .accessibilityLabel(controller.isEncrypted ? "Encrypted" : "Not encrypted").help(controller.securityText)
+                Text([controller.device.proto.title, "\(Int(controller.remoteSize.width)) × \(Int(controller.remoteSize.height))", latency].compactMap { $0 }.joined(separator: " · ")).monospacedDigit().help(controller.device.host)
             }.font(.callout).foregroundStyle(.secondary).padding(.horizontal, 8)
         }
     }

@@ -9,6 +9,9 @@ icacls C:\xrd /grant 'Everyone:(OI)(CI)F' | Out-Null
 Start-Process notepad
 Start-Process cmd -ArgumentList '/k title XRD-Test & set /p x=type: & call echo %x%>C:\xrd\typed.txt'
 $last = ''
+for ($n = 0; $n -lt 15 -and -not (Test-Path \\tsclient\Mac\hello.txt); $n++) { Start-Sleep 1 }
+Copy-Item \\tsclient\Mac\hello.txt C:\xrd\folder.txt
+'from Windows' | Set-Content -Encoding ascii \\tsclient\Mac\back.txt
 for ($i = 0; $i -lt 200; $i++) {
   try {
     $t = Get-Clipboard -Raw

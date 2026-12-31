@@ -17,7 +17,7 @@ qemu-system-x86_64 -accel tcg,thread=multi -cpu max -smp 3 -m 3072 -display none
 cat > ssh.sh <<SH
 #!/bin/bash
 # runs one shell line as user xrd
-printf '%s\n' "\$1" | exec ssh -q -i '$work/key' -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o ConnectTimeout=5 -o BatchMode=yes -p 12222 xrd@127.0.0.1 sh
+printf '%s\n' "\$1" | exec ssh -F /dev/null -q -i '$work/key' -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o ConnectTimeout=5 -o BatchMode=yes -p 12222 xrd@127.0.0.1 sh
 SH
 chmod +x ssh.sh
 for i in $(seq 1 60); do

@@ -16,7 +16,8 @@ python3 "$here/library.py" $lib
 failed=0; ok() { echo "PASS $1"; }; bad() { echo "FAIL $1"; failed=1; }
 shot() { screencapture -x "$out/$1.png"; }
 ui() { osascript -e "tell application \"System Events\" to tell process \"XRD\" to $1"; }
-start() { "$bin" --library $lib "$@" >>"$out/app.log" 2>&1 & pid=$!; sleep 4; ui "set frontmost to true"; sleep 1
+start() { "$bin" --library $lib "$@" >>"$out/app.log" 2>&1 & pid=$!
+  for i in 1 2 3 4 5 6 7 8; do sleep 2; [ "$(ui 'count windows' 2>/dev/null || echo 0)" -gt 0 ] && break; done; ui "set frontmost to true"; sleep 1
   [ "$(ui 'count windows')" -gt 0 ] 2>/dev/null || { bad "no window with: $*"; sample $pid 1 2>/dev/null | sed -n '/Call graph/,/^$/p' | head -40 | cut -c1-220; }; }
 stop() { kill -0 $pid 2>/dev/null || bad "the app stopped by itself"; ui 'keystroke "q" using command down'; sleep 1.5; kill $pid 2>/dev/null; wait $pid 2>/dev/null; }
 
@@ -36,6 +37,9 @@ while read -r y view; do $in click 300 $y; sleep 1.5; shot "view-$view"; done <<
 692 command
 724 transfer
 LIST
+sleep 2; $in click 1019 409; sleep 2; shot local-network   # macOS asks once for access to the local network: Allow
+$in click 300 596; sleep 2; shot view-meshnet
+$in click 300 500; sleep 1; shot view-scan
 stop
 [ "$vm" = - ] && exit $failed
 
@@ -53,7 +57,9 @@ session() { # device tag display
   shot "$2-1"
 }
 session "Debian 13 Desktop" rdp :10
+if $vm/ssh.sh 'ldd /usr/sbin/xrdp-chansrv | grep -q libfuse'; then
 got=$($vm/ssh.sh 'cat ~/thinclient_drives/*/hello.txt' 2>&1); if [ "$got" = shared-by-the-mac ]; then ok "shared folder"; else bad "shared folder: '$got'"; fi
+else echo "SKIP shared folder: this xrdp was built without it"; fi
 stop
 session "Debian VNC over TLS" vnc :2; stop
 start --connect "Debian H.264"; sleep 2; $in key 36; sleep 6; shot h264; stop
