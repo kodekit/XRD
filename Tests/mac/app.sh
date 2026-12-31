@@ -1,5 +1,5 @@
 #!/bin/bash
-# Drives the real app against the Debian VM and takes screenshots. usage: app.sh XRD.app VMDIR OUTDIR
+# Drives the real app against the Debian VM and takes screenshots. usage: app.sh XRD.app VMDIR OUTDIR   (VMDIR - : only the main window)
 set -u
 here="$(cd "$(dirname "$0")" && pwd)"; app="$1"; vm="$2"; out="$3"; mkdir -p "$out" /tmp/xrd-test
 bin="$app/Contents/MacOS/XRD"; lib=/tmp/xrd-test/library.json; in=/tmp/xrd-test/input
@@ -17,7 +17,15 @@ start; ui "set position of window 1 to {200, 80}"; ui "set size of window 1 to {
 $in click 700 190; sleep 1; shot 01-library
 $in key 40 cmd; sleep 1; shot 02-quick-connect; $in key 53; sleep 1
 $in key 43 cmd; sleep 2; shot 03-settings; $in key 13 cmd; sleep 1
+$in key 45 cmd; sleep 1.5; shot 04-new-connection; $in key 53; sleep 1
+row=0
+for view in profiles recents scan bonjour tailscale meshnet wake command transfer; do   # the sidebar, from top to bottom
+  ui "select (first row of outline 1 of scroll area 1 of group 1 of splitter group 1 of group 1 of window 1 whose value of static text 1 of UI element 1 contains \"$(case $view in profiles) echo Profiles;; recents) echo Recent;; scan) echo Scan;; bonjour) echo Bonjour;; tailscale) echo Tailscale;; meshnet) echo Meshnet;; wake) echo Wake;; command) echo Command;; transfer) echo Transfer;; esac)\")" 2>&1 | head -2
+  sleep 1.2; shot "view-$view"
+done
+ui 'get entire contents of window 1' 2>/dev/null | tr ',' '\n' | grep -iE "outline|row|sidebar" | head -20
 stop
+[ "$vm" = - ] && exit $failed
 
 session() { # device tag display
   $vm/ssh.sh "rm -f /tmp/app-$2"; printf 'Vom Mac %s €ü' "$2" | pbcopy

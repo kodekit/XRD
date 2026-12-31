@@ -1,0 +1,14 @@
+name: ui
+on: { push: { paths: [".github/workflows/ui.yml", "Tests/mac/app.sh", "Tests/mac/input.swift"] } }
+permissions: { contents: read, actions: read }
+jobs:
+  ui:
+    runs-on: macos-26
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/download-artifact@v7
+        with: { path: in, name: XRD-macOS26-Intel, run-id: 52927387260, github-token: "${{ github.token }}" }
+      - run: arch -x86_64 /usr/bin/true || sudo softwareupdate --install-rosetta --agree-to-license; ditto -x -k in/*.zip . && Tests/mac/app.sh "$PWD/XRD.app" - /tmp/out
+      - run: Tests/print-images.sh /tmp/out; cat /tmp/out/app.log; ls ~/Library/Logs/DiagnosticReports
+        if: always()
