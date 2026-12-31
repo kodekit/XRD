@@ -5,6 +5,7 @@ set -u
 [ "${GITHUB_ACTIONS:-}" = true ] || { echo "refused: run this only on a GitHub runner" >&2; exit 2; }
 probe="$1"; out="$2"; mkdir -p "$out"; export LANG=en_US.UTF-8 XRD_PASSWORD='Xrd-Mac-2026'
 sudo sysadminctl -addUser xrdtest -fullName "XRD Test" -password "$XRD_PASSWORD" -admin 2>&1 | tail -1
+sudo touch /Users/xrdtest/.skipbuddy   # no setup questions at the first sign-in
 sudo sysadminctl -adminUser xrdtest -adminPassword "$XRD_PASSWORD" -resetPasswordFor "$USER" -newPassword "$XRD_PASSWORD" 2>&1 | tail -2
 sleep 3
 user=$USER; dscl . -authonly "$USER" "$XRD_PASSWORD" >/dev/null 2>&1 || user=xrdtest
@@ -26,7 +27,7 @@ if [ "$user" = xrdtest ]; then
   run wait:2 "type:$XRD_PASSWORD\n" wait:20 shot:$out/login.ppm | tail -3
   as() { sudo launchctl asuser "$(id -u xrdtest)" sudo -u xrdtest env LANG=$LANG "$@"; }
 else as() { "$@"; }; fi
-as open -a Terminal; sleep 6
+sudo pkill -u xrdtest "Setup Assistant"; sleep 2; as open -a Terminal; sleep 8
 run wait:3 "type:echo hello-mac > /tmp/mac-typed\n" wait:2 shot:$out/mac.ppm | tee $out/probe1.txt | tail -3
 check "typing" "$(cat /tmp/mac-typed)" hello-mac
 printf vorher | as pbcopy
