@@ -13,7 +13,7 @@ echo "signing in as $user"
 sudo /System/Library/CoreServices/RemoteManagement/ARDAgent.app/Contents/Resources/kickstart -activate -configure -access -on -privs -all -restart -agent >/dev/null
 # Without these two permissions macOS sends a black screen and ignores the keyboard. People grant them by
 # switching on Screen Sharing in System Settings, which a script cannot do.
-for service in ScreenCapture PostEvent; do
+for service in ScreenCapture PostEvent ListenEvent Accessibility; do
   sudo sqlite3 "/Library/Application Support/com.apple.TCC/TCC.db" "INSERT OR REPLACE INTO access (service, client, client_type, auth_value, auth_reason, auth_version) VALUES ('kTCCService$service', 'com.apple.screensharing.agent', 0, 2, 4, 1)"
 done
 sudo launchctl enable system/com.apple.screensharing; sudo launchctl bootstrap system /System/Library/LaunchDaemons/com.apple.screensharing.plist 2>/dev/null
@@ -29,12 +29,14 @@ fi
 # From here on everything happens through the client. In the Finder, Command-Shift-U opens the Utilities folder
 # and Command-O opens Terminal, so this also proves the Command key. Results are left in /tmp.
 printf '%s\n' 'pbpaste > /tmp/mac-clip' > /tmp/get.sh; printf '%s\n' "printf 'Vom Mac ü' | pbcopy" > /tmp/put.sh; chmod 644 /tmp/get.sh /tmp/put.sh
-sudo pkill -u xrdtest "Setup Assistant"; sleep 2
-run wait:2 click:900,600 wait:1 down:55 down:56 key:32 up:56 up:55 wait:4 type:term wait:1 shot:$out/finder.ppm down:55 key:31 up:55 wait:8 \
+sleep 25; sudo pkill -u xrdtest "Setup Assistant"; sleep 2
+run wait:5 click:900,600 wait:1 down:55 down:56 key:32 up:56 up:55 wait:4 type:term wait:1 shot:$out/finder.ppm down:55 key:31 up:55 wait:8 \
   "type:echo hello-mac > /tmp/mac-typed\n" wait:2 shot:$out/mac.ppm | tee $out/probe1.txt | tail -3
 check "typing and Command key" "$(cat /tmp/mac-typed)" hello-mac
 run wait:2 "copy:Von XRD ü" wait:3 "type:sh /tmp/get.sh\n" wait:3 > $out/probe2.txt; check "client to Mac clipboard" "$(cat /tmp/mac-clip)" "Von XRD ü"
 run wait:2 "type:sh /tmp/put.sh\n" wait:3 "expect-clip:Vom Mac ü" shot:$out/clipboard.ppm > $out/probe3.txt; check "Mac to client clipboard" "$(tail -1 $out/probe3.txt)" OK
 XRD_PASSWORD=wrong run wait:1 | tail -2
 grep -hvE '^>' $out/probe*.txt
+echo "--- log"; log show --last 6m --style compact --predicate '(process CONTAINS[c] "screensharing" OR process == "tccd") AND (eventMessage CONTAINS[c] "PostEvent" OR eventMessage CONTAINS[c] "control" OR eventMessage CONTAINS[c] "event" OR eventMessage CONTAINS[c] "clipboard" OR eventMessage CONTAINS[c] "pasteboard")' 2>/dev/null | grep -i screensharing | cut -c1-330 | awk '!seen[substr($0,60)]++' | head -70
+ps aux | grep -iE "screenshar|loginwindow|Finder.app" | grep -v grep | cut -c1-150
 exit $failed
