@@ -22,6 +22,10 @@ jobs:
         run: |
           wsl -d Ubuntu-24.04 -u root -- bash Tests/windows/probe.sh
           $code = $LASTEXITCODE
+          Get-Process rdpclip -ErrorAction Continue | Format-List Id, SessionId, StartTime
+          reg query "HKLM\SOFTWARE\Policies\Microsoft\Windows NT\Terminal Services" /s
+          reg query "HKLM\SYSTEM\CurrentControlSet\Control\Terminal Server\WinStations\RDP-Tcp" | Select-String "Clip|Cdm"
+          reg query "HKLM\SYSTEM\CurrentControlSet\Control\Terminal Server" /s | Select-String "clip"
           Get-ChildItem C:\xrd\*.txt | ForEach-Object { $_.Name; Get-Content $_ -Encoding utf8 }
           if ($code) { exit $code }
           if ((Get-Content C:\xrd\typed.txt).Trim() -ne 'hello-windows') { throw 'typing failed' }
