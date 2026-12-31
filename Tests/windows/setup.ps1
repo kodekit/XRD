@@ -9,9 +9,20 @@ icacls C:\xrd /grant 'Everyone:(OI)(CI)F' | Out-Null
 Start-Process notepad
 Start-Process cmd -ArgumentList '/k title XRD-Test & set /p x=type: & call echo %x%>C:\xrd\typed.txt'
 $last = ''
-for ($i = 0; $i -lt 90; $i++) {
-  $t = Get-Clipboard -Raw
-  if ($t -and $t -ne $last) { [IO.File]::WriteAllText('C:\xrd\clip.txt', $t); $last = $t; if ($t -like 'Von XRD*') { Start-Sleep 2; $last = "Von Windows $([char]0x20AC)$([char]0xFC)"; Set-Clipboard $last } }
+for ($i = 0; $i -lt 200; $i++) {
+  try {
+    $t = Get-Clipboard -Raw
+    if ($t -and $t -ne $last) {
+      $last = $t
+      "$i got '$t'" | Add-Content -Encoding utf8 C:\xrd\log.txt
+      if ($t -like 'Von XRD*') {
+        [IO.File]::WriteAllText('C:\xrd\clip.txt', $t)
+        Start-Sleep 2
+        $last = "Von Windows $([char]0x20AC)$([char]0xFC)"
+        Set-Clipboard $last
+      }
+    }
+  } catch { "$i $_" | Add-Content -Encoding utf8 C:\xrd\log.txt }
   Start-Sleep 1
 }
 '@ | Set-Content -Encoding utf8 C:\xrd\session.ps1

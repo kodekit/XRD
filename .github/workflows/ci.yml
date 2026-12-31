@@ -132,7 +132,7 @@ jobs:
         run: |
           wsl -d Ubuntu-24.04 -u root -- bash Tests/windows/probe.sh
           $code = $LASTEXITCODE
-          Get-Content C:\xrd\typed.txt, C:\xrd\clip.txt -Encoding utf8
+          Get-ChildItem C:\xrd\*.txt | ForEach-Object { $_.Name; Get-Content $_ -Encoding utf8 }
           if ($code) { exit $code }
           if ((Get-Content C:\xrd\typed.txt).Trim() -ne 'hello-windows') { throw 'typing failed' }
           if ((Get-Content C:\xrd\clip.txt -Raw -Encoding utf8) -ne "Von XRD €ü") { throw 'clipboard to Windows failed' }
