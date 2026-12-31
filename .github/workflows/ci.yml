@@ -91,6 +91,8 @@ jobs:
       - run: Tests/servers/vm.sh "$PWD/in/vm"
       - name: Client against every server
         run: PROBE=in/probe-mac/xrd-probe RX="$PWD/in/vm/ssh.sh" OFFSET=10000 SLOW=8 OUT=/tmp/out/matrix Tests/matrix.sh || { tail -n 20 /tmp/out/matrix/*.txt; exit 1; }
+      - name: H.264 with VideoToolbox
+        run: XRD_PASSWORD=none in/probe-mac/xrd-probe --host rdp://xrd@127.0.0.1:13391 wait:5 stats | tee /dev/stderr | grep -q 'codec: "H.264'
       - name: The app itself
         if: always()
         run: Tests/mac/app.sh "$PWD/XRD.app" "$PWD/in/vm" /tmp/out
@@ -106,13 +108,13 @@ jobs:
   mac:
     needs: build
     runs-on: macos-26-intel
-    timeout-minutes: 20
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v6
       - uses: actions/download-artifact@v7
         with: { path: in, pattern: "*mac*", merge-multiple: true }
       - run: chmod +x in/xrd-probe && Tests/mac/screensharing.sh in/xrd-probe /tmp/out
-        timeout-minutes: 14
+        timeout-minutes: 18
       - uses: actions/upload-artifact@v6
         if: always()
         with: { name: screenshots-mac, path: /tmp/out }

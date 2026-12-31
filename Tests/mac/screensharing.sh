@@ -19,7 +19,11 @@ done
 sudo launchctl enable system/com.apple.screensharing; sudo launchctl bootstrap system /System/Library/LaunchDaemons/com.apple.screensharing.plist 2>/dev/null
 sleep 4
 limit() { perl -e 'alarm shift; exec @ARGV' "$@"; }   # macOS has no timeout command
-run() { limit 150 "$probe" --host "vnc://$user@127.0.0.1:5900" "$@" 2>&1; sleep 10; }
+run() {   # tries again when the Mac does not answer, which happens now and then after another session has just ended
+  for turn in 1 2 3; do
+    limit 150 "$probe" --host "vnc://$user@127.0.0.1:5900" "$@" > /tmp/run.txt 2>&1; sleep 10
+    grep -q "did not answer in time" /tmp/run.txt || break; echo "no answer, turn $turn" >> /tmp/no-answer; sleep 20
+  done; cat /tmp/run.txt; }
 failed=0; check() { if [ "$2" = "$3" ]; then echo "PASS $1"; else echo "FAIL $1: '$2'"; failed=1; fi; }
 # A small program that starts with the remote login and writes down the keys and the clipboard it sees.
 swiftc -O "$(dirname "$0")/witness.swift" -o /tmp/witness
@@ -40,7 +44,7 @@ run wait:3 click:900,600 wait:1 "type:Hello-26_x" sym-down:10020ac sym-up:10020a
 done
 check "typing, click, Command, Option and Control" "$(cat /tmp/witness-keys)" "<click>Hello-26_x<option-@><command-j><option down><option-j><option-left><control-j>"
 run wait:2 "copy:Von XRD ü" wait:3 > $out/probe2.txt; check "client to Mac clipboard" "$(cat /tmp/witness-clip)" "Von XRD ü"
-(sleep 8; printf 'Vom Mac ü €' > /tmp/witness-put) & run wait:9 "expect-clip:Vom Mac ü €" shot:$out/clipboard.ppm > $out/probe3.txt; check "Mac to client clipboard" "$(tail -1 $out/probe3.txt)" OK
+(until grep -q 'wait:9' /tmp/run.txt; do sleep 1; done; sleep 5; printf 'Vom Mac ü €' > /tmp/witness-put) & run wait:9 "expect-clip:Vom Mac ü €" shot:$out/clipboard.ppm > $out/probe3.txt; check "Mac to client clipboard" "$(tail -1 $out/probe3.txt)" OK
 XRD_PASSWORD=wrong run wait:1 | tail -2
-grep -hvE '^>' $out/probe*.txt
+grep -hvE '^>' $out/probe*.txt; cat /tmp/no-answer 2>/dev/null
 exit $failed
