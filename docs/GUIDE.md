@@ -4,13 +4,15 @@
 Requires macOS 26 on an Intel Mac. Download `XRD-macOS26-Intel` from the latest run under Actions, or build it with
 `scripts/build-app.sh` (needs Xcode 26 and Homebrew). The app is not notarized by Apple. A downloaded copy is blocked the first
 time: open **System Settings > Privacy & Security** and choose **Open Anyway**. A copy you build yourself opens directly.
+macOS asks once whether XRD may use the local network: choose **Allow**. After an update of an unsigned build it also asks again
+for each saved password, because it treats the new build as another app: choose **Always Allow**.
 
 ## Prepare the remote computer
 | Computer | What to switch on | Protocol |
 |---|---|---|
 | Windows Pro, Enterprise or Server | Settings > System > Remote Desktop. Windows Home has no RDP server. | RDP |
 | Mac | System Settings > General > Sharing > Screen Sharing. Sign in with the Mac's user name and password. | VNC |
-| Debian 13, new session | `sudo apt install xrdp xorgxrdp` | RDP |
+| Debian 13, new session | `sudo apt install xrdp xorgxrdp fuse3` | RDP |
 | Debian 13, VNC | `sudo apt install tigervnc-standalone-server`, start it with `-SecurityTypes X509Vnc` | VNC |
 
 GNOME and KDE also have RDP sharing in their settings. They need a Wayland session with H.264 or RemoteFX. This is not tested yet.
@@ -46,21 +48,23 @@ The x11vnc of Debian 13 receives text but does not pass it on to its programs. U
 
 ## Limits
 - Not available: several screens in one RDP session, RealVNC's own sign-in (RA2), VNC sound, files on the clipboard.
-- Files: RDP shares one folder as a drive; other computers use scp over SSH.
+- Files: RDP shares one folder as a drive. On Debian 13 it appears in `~/thinclient_drives` if `fuse3` is installed; Ubuntu's xrdp
+  is built without this. Other computers use File Transfer (scp over SSH).
+- A Mac that has just ended a session sometimes does not answer the next one for a while. XRD then says so after 45 seconds. Try again.
 - Remote sound, Wake on LAN and live Meshnet connections are written but not tested end to end.
 
 ## Tested for 0.1.0
 | What | Result |
 |---|---|
 | Build and unit tests on macOS 26.7.3, Intel | pass |
-| Windows Server 2025: sign-in, picture, typing, resize, clipboard both ways | pass |
+| Windows Server 2025: sign-in, picture, typing, resize, clipboard both ways, shared folder both ways | pass |
 | Debian 13: xrdp, TigerVNC with password, TLS and no password | pass |
 | Debian 13 over Tailscale (private Headscale server), VNC and RDP | pass |
-| Mac Screen Sharing on macOS 26: sign-in, picture, keyboard | pass, clipboard still open |
+| Mac Screen Sharing on macOS 26: sign-in, picture, click, typing, Command, Option and Control, clipboard both ways | pass |
 | Adaptive quality for VNC at 400 KB/s under constant change: Best to Low in 6 s, 1 to 8 updates per second, back to Best 24 s after the load | pass |
-| The app window, H.264 on the Mac, SSH tunnel, shared folder | tests written, not run yet |
+| **The app** on an Intel Mac against Debian 13: RDP and VNC with picture, typing, clipboard both ways; H.264; SSH tunnel; wrong password; quality falls on a slow network | pass |
 
-These checks used the command-line client `xrd-probe`, which shares the connection engine with the app.
+The checks above the last line used the command-line client `xrd-probe`, which shares the connection engine with the app.
 
 ## Develop
 Debian 13: install Swift 6.2 or later and
@@ -68,7 +72,8 @@ Debian 13: install Swift 6.2 or later and
 `scripts/build-freerdp.sh && swift test`. This covers everything except the app window. The app needs a Mac.
 
 Test servers: `docker build -t xs Tests/servers && docker run -d --name xs --network host --shm-size 1g xs`, then `Tests/matrix.sh`.
-GitHub Actions repeats this on Debian 13, tests the app on an Intel Mac with macOS 26, and connects to Screen Sharing and Windows
-Server. Screenshots are in the run's artifacts.
+GitHub Actions repeats this, tests the app on an Intel Mac with macOS 26, and connects to Screen Sharing and Windows Server.
+Screenshots are in the run's artifacts. On the Mac, Debian 13 runs in QEMU without acceleration (`Tests/servers/vm-image.sh` packs
+it on Linux, `vm.sh` starts it), because virtualization freezes GitHub's Macs.
 
 To update FreeRDP, change version and commit in `scripts/build-freerdp.sh` and run all tests.

@@ -1,6 +1,7 @@
 #!/bin/bash
 # 3389 xrdp | 3391 FreeRDP shadow server with H.264, if it was built | 5901 TigerVNC VncAuth | 5902 TigerVNC TLSVnc+X509Vnc | 5903 x11vnc | 5904 TigerVNC without a password
 sed -i 's/^#\?FuseMountName=.*/FuseMountName=thinclient_drives/' /etc/xrdp/sesman.ini
+[ -e /dev/fuse ] && chmod 666 /dev/fuse   # for the shared folder of xrdp
 mkdir -p /run/dbus; [ -S /run/dbus/system_bus_socket ] || dbus-daemon --system --fork
 [ -e /run/xrdp/xrdp.pid ] || { /usr/sbin/xrdp-sesman && /usr/sbin/xrdp; }
 su xrd -c '

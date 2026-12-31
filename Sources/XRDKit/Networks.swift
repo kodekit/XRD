@@ -335,7 +335,9 @@ public enum WakeOnLAN {
 public final class SSHTunnel: @unchecked Sendable {
     public private(set) var port = 0
     private let process = Process()
-    private let errors = Pipe()
+    private let errors = Pipe(), life = Pipe()
+    /// Ends ssh when the pipe to XRD closes, so that no tunnel stays open after a crash or a forced quit.
+    private static let guardian = #"exec 3<&0; "$@" 3<&- </dev/null & p=$!; (cat <&3; kill $p) >/dev/null 2>&1 & w=$!; exec 3<&-; wait $p; r=$?; kill $w; exit $r"#
 
     public static func isValidDestination(_ s: String) -> Bool {
         let parts = s.split(separator: "@", omittingEmptySubsequences: false)
@@ -346,15 +348,15 @@ public final class SSHTunnel: @unchecked Sendable {
     public static let options = ["-o", "BatchMode=yes", "-o", "ConnectTimeout=10", "-o", "ServerAliveInterval=15"]
 
     public init() {}
-    deinit { if process.isRunning { process.terminate() } }
+    deinit { close() }
 
     public func open(destination: String, host: String, port remote: Int, extra: [String] = []) throws {
         guard Self.isValidDestination(destination) else { throw SessionError.network("The SSH address must look like user@host.") }
         port = try Self.freePort()
         let target = host.contains(":") ? "[\(host)]" : host
-        process.executableURL = URL(fileURLWithPath: "/usr/bin/ssh")
-        process.arguments = ["-N", "-o", "ExitOnForwardFailure=yes"] + Self.options + extra + ["-L", "127.0.0.1:\(port):\(target):\(remote)", "--", destination]
-        (process.standardError, process.standardOutput, process.standardInput) = (errors, FileHandle.nullDevice, FileHandle.nullDevice)
+        process.executableURL = URL(fileURLWithPath: "/bin/sh")
+        process.arguments = ["-c", Self.guardian, "sh", "/usr/bin/ssh", "-N", "-o", "ExitOnForwardFailure=yes"] + Self.options + extra + ["-L", "127.0.0.1:\(port):\(target):\(remote)", "--", destination]
+        (process.standardError, process.standardOutput, process.standardInput) = (errors, FileHandle.nullDevice, life)
         do { try process.run() } catch { throw SessionError.network("ssh could not start") }
         let end = Date().addingTimeInterval(15)
         while Date() < end {
@@ -368,7 +370,7 @@ public final class SSHTunnel: @unchecked Sendable {
         close()
         throw SessionError.network("The SSH tunnel did not open in time.")
     }
-    public func close() { if process.isRunning { process.terminate() } }
+    public func close() { try? life.fileHandleForWriting.close() }
 
     // Connecting to test the port would reach the server behind the tunnel, so try to bind it instead.
     private static func isListening(_ port: Int) -> Bool { bindLocal(port) == nil }

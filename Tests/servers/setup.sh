@@ -5,7 +5,7 @@ export DEBIAN_FRONTEND=noninteractive
 apt-get update -qq
 apt-get install -y -qq --no-install-recommends \
   xrdp xorgxrdp tigervnc-standalone-server tigervnc-tools x11vnc xvfb openbox xterm xclip x11-utils x11-xserver-utils \
-  xdotool dbus-x11 openssl ca-certificates procps curl $DESKTOP >/dev/null
+  xdotool fuse3 dbus-x11 openssl ca-certificates procps curl $DESKTOP >/dev/null
 id xrd >/dev/null 2>&1 || useradd -m -s /bin/bash xrd
 echo 'xrd:xrd-test-1' | chpasswd
 cd "$(dirname "$0")"

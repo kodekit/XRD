@@ -238,7 +238,7 @@ final class SessionController: NSObject, NSWindowDelegate {
         tunnel = nil
         trust?.request.reply(false)
         trust = nil
-        oldTunnel?.close()   // here and not in the background, so that ssh also ends when the app quits
+        oldTunnel?.close()
         if let old { DispatchQueue.global().async { old.stop() } }
     }
 

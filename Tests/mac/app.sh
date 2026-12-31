@@ -57,9 +57,7 @@ session() { # device tag display
   shot "$2-1"
 }
 session "Debian 13 Desktop" rdp :10
-if $vm/ssh.sh 'ldd /usr/sbin/xrdp-chansrv | grep -q libfuse'; then
 got=$($vm/ssh.sh 'cat ~/thinclient_drives/*/hello.txt' 2>&1); if [ "$got" = shared-by-the-mac ]; then ok "shared folder"; else bad "shared folder: '$got'"; fi
-else echo "SKIP shared folder: this xrdp was built without it"; fi
 stop
 session "Debian VNC over TLS" vnc :2; stop
 start --connect "Debian H.264"; sleep 2; $in key 36; sleep 6; shot h264; stop
@@ -73,7 +71,7 @@ start --connect "Wrong Password"; sleep 6; shot wrong-password; stop
 # Adaptive quality: 100 KB/s and a terminal that prints random text.
 python3 "$here/slow.py" 15911 15901 100000 & slow=$!
 $vm/ssh.sh "DISPLAY=:1 setsid xterm -geometry 150x45+0+0 -e sh -c 'base64 /dev/urandom' >/dev/null 2>&1 &"
-quality() { ui 'get {description, title, help} of every menu button of toolbar 1 of window 1' 2>&1 | grep -oE 'Quality: [A-Za-z]+( [A-Za-z]+)?' | head -1; }
+quality() { ui 'get {description, title, help} of every menu button of every group of toolbar 1 of window 1' 2>&1 | grep -oE 'Quality: [A-Za-z]+( [A-Za-z]+)?' | head -1; }
 start --connect "Slow Network"; first=$(quality); sleep 12; now=$(quality); shot adaptive
 if [ "$first" != "$now" ] && [ -n "$now" ]; then ok "adaptive quality went from '$first' to '$now'"; else bad "adaptive quality: '$first' to '$now'"; ui 'get entire contents of toolbar 1 of window 1' | head -c 3000; fi
 $vm/ssh.sh "pkill -f urandom"; sleep 25; echo "after the load: $(quality)"; stop; kill $slow

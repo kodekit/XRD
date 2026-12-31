@@ -21,7 +21,7 @@ printf '%s\n' "\$1" | exec ssh -F /dev/null -q -i '$work/key' -o StrictHostKeyCh
 SH
 chmod +x ssh.sh
 for i in $(seq 1 60); do
-  if ./ssh.sh 'pgrep -x x11vnc >/dev/null' 2>/dev/null; then sleep 6; echo "ready after $SECONDS s"; exit 0; fi
+  if ./ssh.sh 'pgrep -x x11vnc >/dev/null' 2>/dev/null; then sleep 25; echo "ready after $SECONDS s"; exit 0; fi
   sleep 2
 done
 cat qemu.log; tail -c 5000 serial.log; exit 1

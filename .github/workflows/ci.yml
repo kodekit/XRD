@@ -90,7 +90,7 @@ jobs:
           "$q/bin/qemu-system-x86_64" --version; echo "$q/bin" >> "$GITHUB_PATH"
       - run: Tests/servers/vm.sh "$PWD/in/vm"
       - name: Client against every server
-        run: PROBE=in/probe-mac/xrd-probe RX="$PWD/in/vm/ssh.sh" OFFSET=10000 OUT=/tmp/out/matrix Tests/matrix.sh || { tail -n 20 /tmp/out/matrix/*.txt; exit 1; }
+        run: PROBE=in/probe-mac/xrd-probe RX="$PWD/in/vm/ssh.sh" OFFSET=10000 SLOW=8 OUT=/tmp/out/matrix Tests/matrix.sh || { tail -n 20 /tmp/out/matrix/*.txt; exit 1; }
       - name: The app itself
         if: always()
         run: Tests/mac/app.sh "$PWD/XRD.app" "$PWD/in/vm" /tmp/out
