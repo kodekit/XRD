@@ -1,15 +1,42 @@
 name: ui
-on: { push: { paths: [".github/workflows/ui.yml", "Tests/mac/**"] } }
+on: { push: { paths: [".github/workflows/ui.yml", "Tests/mac/**", "Tests/servers/vm*"] } }
 permissions: { contents: read, actions: read }
 jobs:
-  ui:
-    runs-on: ${{ matrix.os }}
-    strategy: { fail-fast: false, matrix: { os: [macos-26-intel, macos-26] } }
-    timeout-minutes: 12
+  debian:
+    runs-on: macos-26-intel
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v6
       - uses: actions/download-artifact@v7
-        with: { path: in, name: XRD-macOS26-Intel, run-id: 52948915556, github-token: "${{ github.token }}" }
-      - run: ditto -x -k in/*.zip . && Tests/mac/app.sh "$PWD/XRD.app" - /tmp/out
-      - run: Tests/print-images.sh /tmp/out; cat /tmp/out/app.log; ls ~/Library/Logs/DiagnosticReports
+        with: { path: in, run-id: 52948915556, github-token: "${{ github.token }}" }
+      - run: |
+          ditto -x -k in/XRD-macOS26-Intel/*.zip .; chmod +x in/probe-mac/xrd-probe
+          mkdir -p /tmp/vm && cp in/linux-tools/shadow-h264 /tmp/vm/ && Tests/servers/vm.sh /tmp/vm
+      - name: Client against every server
+        run: PROBE=in/probe-mac/xrd-probe RX=/tmp/vm/ssh.sh OFFSET=10000 OUT=/tmp/out/matrix Tests/matrix.sh || { tail -n 20 /tmp/out/matrix/*.txt; exit 1; }
+      - name: The app itself
         if: always()
+        run: Tests/mac/app.sh "$PWD/XRD.app" /tmp/vm /tmp/out
+      - run: cat /tmp/out/app.log /tmp/out/ui.txt; log show --last 10m --predicate 'process == "XRD"' --style compact 2>/dev/null | grep -iE "error|fault" | head -20; ls ~/Library/Logs/DiagnosticReports
+        if: always()
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with: { name: screenshots-debian, path: /tmp/out }
+      - run: Tests/print-images.sh /tmp/out
+        if: always()
+
+  # Apple's own Screen Sharing.
+  mac:
+    runs-on: macos-26-intel
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/download-artifact@v7
+        with: { path: in, pattern: "*mac*", merge-multiple: true, run-id: 52948915556, github-token: "${{ github.token }}" }
+      - run: chmod +x in/xrd-probe && Tests/mac/screensharing.sh in/xrd-probe /tmp/out
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with: { name: screenshots-mac, path: /tmp/out }
+      - run: Tests/print-images.sh /tmp/out
+        if: always()
+

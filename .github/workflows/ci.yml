@@ -1,5 +1,5 @@
 name: ci
-on: { push: { branches-ignore: [main], paths-ignore: ["**.md", "docs/**", ".github/workflows/**", "Tests/mac/**"] }, workflow_dispatch: {} }
+on: { push: { branches-ignore: [main], paths-ignore: ["**.md", "docs/**", ".github/workflows/**", "Tests/mac/**", "Tests/servers/vm*"] }, workflow_dispatch: {} }
 permissions: { contents: read }
 
 jobs:
@@ -78,7 +78,6 @@ jobs:
       - uses: actions/checkout@v6
       - uses: actions/download-artifact@v7
         with: { path: in }
-      - run: brew install -q qemu >/dev/null; qemu-system-x86_64 --version
       - run: |
           ditto -x -k in/XRD-macOS26-Intel/*.zip .; chmod +x in/probe-mac/xrd-probe
           mkdir -p /tmp/vm && cp in/linux-tools/shadow-h264 /tmp/vm/ && Tests/servers/vm.sh /tmp/vm
