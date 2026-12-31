@@ -47,8 +47,19 @@ The x11vnc of Debian 13 receives text but does not pass it on to its programs. U
 ## Limits
 - Not available: several screens in one RDP session, RealVNC's own sign-in (RA2), VNC sound, files on the clipboard.
 - Files: RDP shares one folder as a drive; other computers use scp over SSH.
-- Remote sound, the shared folder, Wake on LAN and live Tailscale and Meshnet connections are written but not tested end to end.
-TESTED_PLACEHOLDER
+- Remote sound, Wake on LAN and live Meshnet connections are written but not tested end to end.
+
+## Tested for 0.1.0
+| What | Result |
+|---|---|
+| Build and unit tests on macOS 26.7.3, Intel | pass |
+| Windows Server 2025: sign-in, picture, typing, resize, clipboard both ways | pass |
+| Debian 13: xrdp, TigerVNC with password, TLS and no password | pass |
+| Debian 13 over Tailscale (private Headscale server), VNC and RDP | pass |
+| Mac Screen Sharing on macOS 26: sign-in, picture, keyboard | pass, clipboard still open |
+| The app window, H.264 on the Mac, slow network, SSH tunnel, shared folder | tests written, not run yet |
+
+These checks used the command-line client `xrd-probe`, which shares the connection engine with the app.
 
 ## Develop
 Debian 13: install Swift 6.2 or later and
