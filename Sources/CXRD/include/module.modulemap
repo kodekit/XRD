@@ -1,0 +1,5 @@
+module CXRD {
+  header "xrd_net.h"
+  header "xrd_rdp.h"
+  export *
+}

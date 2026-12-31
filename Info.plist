@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleName</key><string>XRD</string>
+	<key>CFBundleDisplayName</key><string>XRD</string>
+	<key>CFBundleIdentifier</key><string>io.github.kodekit.xrd</string>
+	<key>CFBundleExecutable</key><string>XRD</string>
+	<key>CFBundlePackageType</key><string>APPL</string>
+	<key>CFBundleShortVersionString</key><string>0.1.0</string>
+	<key>CFBundleVersion</key><string>1</string>
+	<key>LSMinimumSystemVersion</key><string>26.0</string>
+	<key>LSApplicationCategoryType</key><string>public.app-category.utilities</string>
+	<key>NSHighResolutionCapable</key><true/>
+	<key>NSPrincipalClass</key><string>NSApplication</string>
+	<key>NSLocalNetworkUsageDescription</key><string>XRD connects to computers on your network and finds the ones that offer screen sharing.</string>
+	<key>NSBonjourServices</key><array><string>_rfb._tcp</string><string>_rdp._tcp</string></array>
+	<key>NSHumanReadableCopyright</key><string>Includes FreeRDP (Apache License 2.0) and OpenSSL (Apache License 2.0).</string>
+</dict>
+</plist>

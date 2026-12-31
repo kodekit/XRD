@@ -1,0 +1,19 @@
+name: ci
+on: { push: { branches-ignore: [main] }, workflow_dispatch: {} }
+permissions: { contents: read }
+concurrency: { group: "ci-${{ github.ref }}", cancel-in-progress: true }
+jobs:
+  mac:
+    runs-on: macos-26-intel
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/cache@v5
+        with: { path: deps, key: "deps-mac-${{ hashFiles('scripts/build-freerdp.sh') }}" }
+      - name: Build the app
+        run: scripts/build-app.sh
+      - name: Unit tests
+        run: swift test
+      - run: ditto -c -k --keepParent dist/XRD.app XRD-macOS26-Intel.zip
+      - uses: actions/upload-artifact@v6
+        with: { name: XRD-macOS26-Intel, path: XRD-macOS26-Intel.zip }

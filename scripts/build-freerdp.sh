@@ -24,7 +24,7 @@ actual="$(git -c safe.directory='*' -C "$src" rev-parse HEAD)"
 
 args=(
   -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX="$prefix" -DCMAKE_INSTALL_LIBDIR=lib
-  -DBUILD_SHARED_LIBS=OFF -DBUILTIN_CHANNELS=ON
+  -DCMAKE_INTERPROCEDURAL_OPTIMIZATION=OFF -DBUILD_SHARED_LIBS=OFF -DBUILTIN_CHANNELS=ON
   -DWITH_CLIENT_COMMON=ON -DWITH_CLIENT=OFF -DWITH_CLIENT_SDL=OFF -DWITH_SERVER=OFF
   -DWITH_SAMPLE=OFF -DWITH_MANPAGES=OFF -DWITH_X11=OFF -DWITH_WAYLAND=OFF
   -DWITH_FFMPEG=OFF -DWITH_SWSCALE=OFF -DWITH_CAIRO=OFF -DWITH_CUPS=OFF -DWITH_FUSE=OFF
@@ -33,6 +33,7 @@ args=(
   -DWITH_VERBOSE_WINPR_ASSERT=OFF -DWITH_UNICODE_BUILTIN=OFF
   -DCHANNEL_URBDRC=OFF -DCHANNEL_SMARTCARD=OFF -DCHANNEL_PRINTER=OFF -DCHANNEL_TSMF=OFF
   -DCHANNEL_RDPECAM=OFF -DCHANNEL_AUDIN=OFF -DCHANNEL_SSHAGENT=OFF -DCHANNEL_RAIL=OFF
+  -DCHANNEL_REMDESK=OFF -DCHANNEL_ENCOMSP=OFF
 )
 if [ "$os" = darwin ]; then
   args+=( -DCMAKE_OSX_DEPLOYMENT_TARGET="${MACOSX_DEPLOYMENT_TARGET:-26.0}"
@@ -45,5 +46,10 @@ fi
 mkdir -p "$work"
 cmake -G Ninja -S "$src" -B "$work/build-$os" "${args[@]}"
 cmake --build "$work/build-$os" --target install
+if [ "$os" = darwin ]; then
+  # Linked statically, so the app does not depend on Homebrew.
+  mkdir -p "$prefix/lib"
+  cp "$(brew --prefix openssl@3)"/lib/lib{ssl,crypto}.a "$prefix/lib/"
+fi
 mkdir -p "$prefix" && touch "$stamp"
 echo "FreeRDP $FREERDP_VERSION installed in $prefix"
