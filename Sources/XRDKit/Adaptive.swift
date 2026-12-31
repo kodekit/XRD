@@ -13,10 +13,11 @@ public struct AdaptiveController: Sendable {
     }
 
     /// Call about once a second. `receiveTime`: how long the slowest update took to arrive in that second, 0 if there was none.
+    /// saturated: the network was busy most of that second.
     /// Returns the new level when it changed.
-    public mutating func sample(latency: Double?, receiveTime: Double) -> Quality? {
+    public mutating func sample(latency: Double?, receiveTime: Double, saturated: Bool = false) -> Quality? {
         let rtt = latency ?? 0
-        if receiveTime > 250 || rtt > 300 {
+        if receiveTime > 250 || rtt > 300 || saturated {
             (bad, good) = (bad + 1, 0)
         } else if receiveTime < 80, rtt < 120 {
             (bad, good) = (0, good + 1)

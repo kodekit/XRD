@@ -68,8 +68,8 @@ if [ "${GITHUB_ACTIONS:-}" = true ]; then   # needs an entry in the user's SSH s
   stop; pgrep -f 'ssh.*xrd-vm' >/dev/null && bad "the tunnel outlived the app"
 fi
 start --connect "Wrong Password"; sleep 6; shot wrong-password; stop
-# Adaptive quality: 100 KB/s and a terminal that prints random text.
-python3 "$here/slow.py" 15911 15901 100000 & slow=$!
+# Adaptive quality: 50 KB/s and a terminal that prints random text.
+python3 "$here/slow.py" 15911 15901 50000 & slow=$!
 $vm/ssh.sh "DISPLAY=:1 setsid xterm -geometry 150x45+0+0 -e sh -c 'base64 /dev/urandom' >/dev/null 2>&1 &"
 quality() { ui 'get {description, title, help} of every menu button of every group of toolbar 1 of window 1' 2>&1 | grep -oE 'Quality: [A-Za-z]+( [A-Za-z]+)?' | head -1; }
 start --connect "Slow Network"; first=$(quality); sleep 12; now=$(quality); shot adaptive

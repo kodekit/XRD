@@ -176,6 +176,8 @@ import CXRD
     @Test func aSpikeChangesNothing() {
         var c = AdaptiveController(ceiling: .best)
         for i in 0..<30 { #expect(c.sample(latency: 20, receiveTime: i % 3 == 0 ? 400 : 150) == nil) }
+        // Many small updates that fill a slow network
+        #expect(c.sample(latency: 5, receiveTime: 0, saturated: true) == nil && c.sample(latency: 5, receiveTime: 0, saturated: true) != nil)
     }
     @Test func loweringTheCeilingLowersTheLevel() {
         var c = AdaptiveController(ceiling: .best)

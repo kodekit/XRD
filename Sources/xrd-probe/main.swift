@@ -125,9 +125,9 @@ for step in steps {
         var control = AdaptiveController(ceiling: q), before = session.stats
         for second in 1...Int(value)! {
             Thread.sleep(forTimeInterval: 1)
-            let now = session.stats, slowest = vnc.takeReceiveTime()
-            if let new = control.sample(latency: now.latency, receiveTime: slowest) { session.setQuality(new) }
-            print(second, control.level.title, "\((now.bytesIn - before.bytesIn) / 1000) KB/s, \(now.frames - before.frames) updates, slowest \(Int(slowest)) ms, latency \(Int(now.latency ?? 0)) ms")
+            let now = session.stats, load = vnc.takeLoad()
+            if let new = control.sample(latency: now.latency, receiveTime: load.slowest, saturated: load.saturated) { session.setQuality(new) }
+            print(second, control.level.title, "\((now.bytesIn - before.bytesIn) / 1000) KB/s, \(now.frames - before.frames) updates, slowest \(Int(load.slowest)) ms\(load.saturated ? ", saturated" : ""), latency \(Int(now.latency ?? 0)) ms")
             before = now
         }
     case "hide": session.setVisible(false)

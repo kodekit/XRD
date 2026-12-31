@@ -363,7 +363,8 @@ final class SessionController: NSObject, NSWindowDelegate {
         (lastBytes, lastFrames) = (s.bytesIn, s.frames)
         if s != stats { stats = s }
         if halfSeconds % 20 == 4 { captureThumbnail() }
-        if adaptiveIsActive, let vnc = session as? VNCSession, let new = adaptive.sample(latency: s.latency, receiveTime: vnc.takeReceiveTime()) {
+        if adaptiveIsActive, let load = (session as? VNCSession)?.takeLoad(),
+           let new = adaptive.sample(latency: s.latency, receiveTime: load.slowest, saturated: load.saturated) {
             level = new
             session.setQuality(new)
         }

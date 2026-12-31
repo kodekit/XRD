@@ -34,7 +34,7 @@ public final class VNCSession: RemoteSession, @unchecked Sendable {
     private var wantedSize: (Int, Int)?
     private var continuous = false
     private var requestPending = false
-    private var _receiveTime: Double = 0
+    private var _receiveTime: Double = 0, busyTime: Double = 0, busyBytes = 0.0
     // ----
 
     private var isApple = false
@@ -54,8 +54,15 @@ public final class VNCSession: RemoteSession, @unchecked Sendable {
         s.latency = lock.withLock { ready } ? stream.latency : nil
         return s
     }
-    /// How long the last large update took to arrive, in milliseconds. The adaptive controller reads and clears it.
-    public func takeReceiveTime() -> Double { lock.withLock { defer { _receiveTime = 0 }; return _receiveTime } }
+    /// For the adaptive controller, which calls this once a second. slowest: how long the slowest large update took to arrive, in
+    /// milliseconds. saturated: updates of any size kept the network busy most of that second, below 1 MB/s. Without that limit a fast
+    /// network with a server that draws slowly would count too.
+    public func takeLoad() -> (slowest: Double, saturated: Bool) {
+        lock.withLock {
+            defer { (_receiveTime, busyTime, busyBytes) = (0, 0, 0) }
+            return (_receiveTime, busyTime > 0.6 && busyBytes / busyTime < 1_000_000)
+        }
+    }
 
     public func start(_ handler: @escaping @Sendable (SessionEvent) -> Void) {
         self.handler = handler
@@ -555,7 +562,10 @@ public final class VNCSession: RemoteSession, @unchecked Sendable {
         let bytes = stream.bytesIn - bytesBefore
         let (isContinuous, isVisible) = lock.withLock { () -> (Bool, Bool) in
             _stats.frames += 1
-            if bytes > 24_000 { _receiveTime = max(_receiveTime, (stream.waited - waitedBefore) * 1000) }
+            let waited = stream.waited - waitedBefore
+            busyTime += waited
+            busyBytes += Double(bytes)
+            if bytes > 24_000 { _receiveTime = max(_receiveTime, waited * 1000) }
             return (continuous, visible)
         }
         handler?(.frame)
