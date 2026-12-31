@@ -44,10 +44,11 @@ jobs:
             git config --global --add safe.directory "*"
             scripts/build-test-shadow.sh .build/freerdp/src shadow-h264'
           sudo cp shadow-h264 Tests/servers/
-      - run: swift build --static-swift-stdlib
+      # Its own folder: a static and a dynamic Swift runtime cannot share one.
+      - run: swift build --static-swift-stdlib --product xrd-probe --scratch-path .build/static && cp .build/static/debug/xrd-probe .
       - uses: actions/upload-artifact@v6
-        with: { name: linux-tools, path: "shadow-h264\n.build/debug/xrd-probe", retention-days: 3 }
-      - run: swift test
+        with: { name: linux-tools, path: "shadow-h264\nxrd-probe", retention-days: 3 }
+      - run: swift build && swift test
       - name: Test servers on Debian 13
         run: |
           docker build -q -t xs Tests/servers && docker run -d --name xs --network host --shm-size 1g xs; sleep 8
