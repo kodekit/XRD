@@ -18,6 +18,7 @@ devices = [
     device("Debian H.264", "rdp", 13391, "xrd", "none", ["Servers"], ["linux", "h264"]),
     device("Debian VNC", "vnc", 15901, "", "secret12", ["Servers"], ["linux", "tigervnc"]),
     device("Debian VNC over TLS", "vnc", 15902, "", "secret12", ["Servers"], ["linux", "tls"], True),
+    device("Slow Network", "vnc", 15911, "", "secret12", ["Servers"], ["linux", "slow"]),
     device("Mac Screen Sharing", "vnc", 5900, "xrdtest", "Xrd-Mac-2026", ["Home"], ["macos"]),
     device("Wrong Password", "vnc", 15903, "", "incorrect", ["Home"], ["test"]),
 ]

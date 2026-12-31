@@ -152,11 +152,8 @@ struct TailscaleView: View {
         loading = true
         defer { loading = false }
         problem = nil
-        // The tests point this at their own tailnet.
-        let env = ProcessInfo.processInfo.environment
         guard let path = Tailscale.executable else { problem = "The Tailscale app is not installed on this Mac."; return }
-        let extra = env["XRD_TAILSCALE_SOCKET"].map { ["--socket=\($0)"] } ?? []
-        let result = await Task.detached { Result { try Tailscale.status(executable: path, arguments: extra) } }.value
+        let result = await Task.detached { Result { try Tailscale.status(executable: path) } }.value
         switch result {
         case .success(let s): status = s
         case .failure(let e): status = nil; problem = e.localizedDescription

@@ -9,10 +9,18 @@ var args = CommandLine.arguments.dropFirst().makeIterator()
 while let a = args.next() {
     if a.hasPrefix("--") { opts[String(a.dropFirst(2))] = args.next() ?? "" } else { steps.append(a) }
 }
+if opts["tailscale"] != nil {
+    guard let path = Tailscale.executable else { print("Tailscale is not installed"); exit(1) }
+    let status = try Tailscale.status(executable: path)
+    print("state \(status.state)")
+    for p in status.peers { print(p.name, p.host, p.address, p.system, p.online == true ? "online" : "offline") }
+    exit(0)
+}
 guard let address = opts["host"], let parsed = HostParser.parse(address), let proto = parsed.proto else {
     print("""
     usage: xrd-probe --host rdp://user@host:port [--quality low|balanced|high|best] [--depth 16|32] [--encoding auto|tight|zrle|hextile|raw]
                      [--size WxH] [--h264 0|1] [--folder path] step...
+           xrd-probe --tailscale 1    lists the computers in your tailnet
     The password comes from XRD_PASSWORD.
     steps: wait:SECONDS  shot:FILE.ppm  type:TEXT  key:CODE  click:X,Y  copy:TEXT  expect-clip:TEXT  size:WxH  quality:NAME  expect-size:WxH  hide  show
     """)
@@ -61,8 +69,8 @@ session.start { e in
     default: break
     }
 }
-up.wait()
 func fail(_ s: String) -> Never { print("FAIL \(s)"); session.stop(); exit(1) }
+if up.wait(timeout: .now() + 40) == .timedOut { fail("no answer after 40 seconds: \(session.stats)") }
 if let e = state.lock.withLock({ state.ended }) { fail(e.message) }
 
 func until(_ seconds: Double, _ test: () -> Bool) -> Bool {

@@ -29,7 +29,7 @@ struct SessionView: View {
     @ViewBuilder private var overlay: some View {
         switch controller.phase {
         case .connected: EmptyView()
-        case .connecting: panel { ProgressView(); Text("Connecting to \(controller.device.displayName)…") }
+        case .connecting: panel { ProgressView(); Text("Connecting to \(controller.device.displayName)…"); Button("Cancel") { controller.disconnect() } }
         case .reconnecting(let n):
             panel {
                 ProgressView()
