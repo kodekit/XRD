@@ -2,13 +2,13 @@
 # Starts the test servers in an emulated machine, for computers without Docker such as GitHub's Macs. Needs qemu.
 # (Virtualization on GitHub's Macs is virtualization inside virtualization. It loses packets or freezes the Mac.)
 # usage: vm.sh WORKDIR    WORKDIR has the files of vm-image.sh. Log in with WORKDIR/key.
-# ports on 127.0.0.1: 12222 ssh, 13389 xrdp, 13391 shadow, 13392 shadow with NLA, 15901-15904 VNC
+# ports on 127.0.0.1: 12222 ssh, 13389 xrdp, 13391 shadow (H.264, NLA), 15901-15904 VNC
 set -euo pipefail
 cd "$1"; work="$PWD"
 [ -f disk.raw ] || gunzip disk.raw.gz
 [ -f key ] || ssh-keygen -q -t ed25519 -N '' -f key
 ports="hostfwd=tcp:127.0.0.1:12222-192.168.64.50:22"
-for p in 3389 3391 3392 5901 5902 5903 5904; do ports+=",hostfwd=tcp:127.0.0.1:1$p-192.168.64.50:$p"; done
+for p in 3389 3391 5901 5902 5903 5904; do ports+=",hostfwd=tcp:127.0.0.1:1$p-192.168.64.50:$p"; done
 qemu-system-x86_64 -accel tcg,thread=multi -cpu max -smp 3 -m 3072 -display none -kernel vmlinuz -initrd initrd \
   -append "root=/dev/vda rw console=hvc0 init=/vm-init xrdkey=$(base64 < key.pub | tr -d '\n')" \
   -drive file=disk.raw,format=raw,if=virtio,cache=unsafe -netdev "user,id=n,net=192.168.64.0/24,host=192.168.64.1,$ports" \

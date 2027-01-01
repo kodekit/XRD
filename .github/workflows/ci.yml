@@ -94,12 +94,12 @@ jobs:
       - name: Windows sign-in (NLA) without files from Homebrew
         if: ${{ !cancelled() }}
         run: |
-          OPENSSL_MODULES=/nonexistent XRD_PASSWORD=xrd-test-1 in/probe-mac/xrd-probe --host rdp://xrd@127.0.0.1:13392 --quality best wait:3
-          OPENSSL_MODULES=/nonexistent XRD_PASSWORD=wrong in/probe-mac/xrd-probe --host rdp://xrd@127.0.0.1:13392 wait:3 | tee /dev/stderr | grep -q 'did not accept'
+          OPENSSL_MODULES=/nonexistent XRD_PASSWORD=xrd-test-1 in/probe-mac/xrd-probe --host rdp://xrd@127.0.0.1:13391 --quality best wait:3
+          OPENSSL_MODULES=/nonexistent XRD_PASSWORD=wrong in/probe-mac/xrd-probe --host rdp://xrd@127.0.0.1:13391 wait:3 | tee /dev/stderr | grep -q 'did not accept'
       - name: H.264 with VideoToolbox
         if: ${{ !cancelled() }}
         run: |
-          XRD_PASSWORD=none in/probe-mac/xrd-probe --host rdp://xrd@127.0.0.1:13391 wait:5 stats | tee /dev/stderr | grep -q 'codec: "H.264'
+          XRD_PASSWORD=xrd-test-1 in/probe-mac/xrd-probe --host rdp://xrd@127.0.0.1:13391 wait:15 stats | tee /dev/stderr | grep -q 'codec: "H.264'
       - name: The app itself
         if: always()
         run: Tests/mac/app.sh "$PWD/XRD.app" "$PWD/in/vm" /tmp/out

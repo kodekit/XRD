@@ -1,5 +1,5 @@
 #!/bin/bash
-# 3389 xrdp | 3391 FreeRDP shadow server with H.264, if it was built | 3392 the same with the Windows sign-in (NLA) | 5901 TigerVNC VncAuth | 5902 TigerVNC TLSVnc+X509Vnc | 5903 x11vnc | 5904 TigerVNC without a password
+# 3389 xrdp | 3391 FreeRDP shadow server with H.264 and the sign-in of Windows (NLA), if it was built | 5901 TigerVNC VncAuth | 5902 TigerVNC TLSVnc+X509Vnc | 5903 x11vnc | 5904 TigerVNC without a password
 sed -i 's/^#\?FuseMountName=.*/FuseMountName=thinclient_drives/' /etc/xrdp/sesman.ini
 [ -e /dev/fuse ] && chmod 666 /dev/fuse   # for the shared folder of xrdp
 mkdir -p /run/dbus; [ -S /run/dbus/system_bus_socket ] || dbus-daemon --system --fork
@@ -18,9 +18,8 @@ su xrd -c '
   sleep 1
   x11vnc -display :3 -rfbport 5903 -rfbauth ~/.vnc/passwd -forever -shared -bg -o /tmp/x11vnc.log
   for d in 1 2 4; do DISPLAY=:$d tigervncconfig -nowin & done
-  [ -x /shadow-h264 ] && DISPLAY=:5 /shadow-h264 /port:3391 -auth /sec:tls >/tmp/shadow.log 2>&1 &
   # Like Windows: NLA with an NTLM hash of the password xrd-test-1
   echo 'xrd:::53a2ad1a7166ca3e4961f40e478bd91f:::' > /tmp/sam
-  [ -x /shadow-h264 ] && DISPLAY=:5 /shadow-h264 /port:3392 /sam-file:/tmp/sam /sec:nla >/tmp/shadow-nla.log 2>&1 &
+  [ -x /shadow-h264 ] && DISPLAY=:5 /shadow-h264 /port:3391 /sam-file:/tmp/sam /sec:nla >/tmp/shadow.log 2>&1 &
   wait' &
 wait
