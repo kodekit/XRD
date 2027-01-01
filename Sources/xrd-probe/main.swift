@@ -37,6 +37,7 @@ if proto == .rdp {
     var c = RDPConfiguration(target: target)
     (c.width, c.height) = size(opts["size"] ?? "1280x800")
     c.quality = q
+    c.scalePercent = Int(opts["scale"] ?? "100")!
     c.colorDepth = Int(opts["depth"] ?? "32")!
     c.h264 = opts["h264"] != "0"
     c.sharedFolder = opts["folder"] ?? ""

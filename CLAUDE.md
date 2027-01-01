@@ -24,5 +24,6 @@ Swift 5 mode, SwiftUI + AppKit, SwiftPM. FreeRDP is linked statically; the VNC c
 - Never open VNC ports in the background: TigerVNC locks out an address after a few connections without sign-in.
 - Every length that a server sends is checked before it is used (`RFBStream`, `RFBDecoder`).
 - LibVNCClient is GPL, so do not add it.
+- The app may use only files inside its bundle. Test RDP with `OPENSSL_MODULES=/nonexistent`: a build machine has OpenSSL files that other Macs lack.
 - A new non-optional field in `Library`, `Device` or `SessionOptions` makes old library files unreadable. Make it optional or migrate.
 - Update `CHANGELOG.md` and the version in `Info.plist` with each version.

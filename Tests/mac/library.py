@@ -17,6 +17,7 @@ def device(name, proto, port, user="", password="", groups=(), tags=(), favorite
 devices = [
     device("Debian 13 Desktop", "rdp", 13389, "xrd", "xrd-test-1", ["Office"], ["linux", "xrdp"], True, sharedFolder="/tmp/xrd-test/share"),
     device("Debian H.264", "rdp", 13391, "xrd", "none", ["Servers"], ["linux", "h264"]),
+    device("Windows Sign-in", "rdp", 13392, "xrd", "xrd-test-1", ["Servers"], ["nla"]),
     device("Debian VNC", "vnc", 15901, "", "secret12", ["Servers"], ["linux", "tigervnc"]),
     device("Debian VNC over TLS", "vnc", 15902, "", "secret12", ["Servers"], ["linux", "tls"], True),
     device("Debian through SSH", "vnc", 5901, "", "secret12", ["Servers"], ["linux", "ssh"], sshTunnel="xrd-vm"),

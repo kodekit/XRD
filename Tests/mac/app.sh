@@ -61,6 +61,12 @@ got=$($vm/ssh.sh 'cat ~/thinclient_drives/*/hello.txt' 2>&1); if [ "$got" = shar
 stop
 session "Debian VNC over TLS" vnc :2; stop
 start --connect "Debian H.264"; sleep 2; $in key 36; sleep 6; shot h264; stop
+# Windows signs in with NLA. Keep OpenSSL's extra files out of reach, because other Macs do not have them.
+$vm/ssh.sh "rm -f /tmp/app-nla"; export OPENSSL_MODULES=/nonexistent
+start --connect "Windows Sign-in"; sleep 2; $in key 36; sleep 8; $vm/ssh.sh "DISPLAY=:5 xdotool search --name 'XRD test' windowactivate --sync windowfocus"; sleep 1
+$in type "echo app-nla > /tmp/app-nla
+"; sleep 3; shot nla; got=$($vm/ssh.sh "cat /tmp/app-nla" 2>&1); if [ "$got" = app-nla ]; then ok "Windows sign-in (NLA) in the app"; else bad "Windows sign-in (NLA) in the app: '$got'"; fi
+stop; unset OPENSSL_MODULES
 if [ "${GITHUB_ACTIONS:-}" = true ]; then   # needs an entry in the user's SSH settings
   mkdir -p ~/.ssh; printf 'Host xrd-vm\n  HostName 127.0.0.1\n  Port 12222\n  User xrd\n  IdentityFile %s/key\n  StrictHostKeyChecking accept-new\n' "$vm" >> ~/.ssh/config
   start --connect "Debian through SSH"; sleep 4; shot ssh-tunnel

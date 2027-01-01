@@ -22,6 +22,11 @@ struct MainView: View {
             .inspectorColumnWidth(min: 290, ideal: 320, max: 420)
         }
         .toolbar { toolbar }
+        // Check again soon after a computer was added or its address changed, and not only at the next minute
+        .task(id: model.library.devices.map { "\($0.proto) \($0.host) \($0.port)" }) {
+            try? await Task.sleep(for: .seconds(1.5))
+            if !Task.isCancelled, model.library.settings.checkStatus { await model.refreshStatus() }
+        }
         .searchable(text: $model.search, prompt: "Name, address or tag")
         .sheet(item: $model.sheet) { s in
             switch s {

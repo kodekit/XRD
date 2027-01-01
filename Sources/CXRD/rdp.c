@@ -77,7 +77,7 @@ struct xrd_rdp {
 
   // Session thread only
   int fd;
-  bool certificate_rejected, connected, suppressed;
+  bool certificate_rejected, answered, connected, suppressed;
   CliprdrClientContext *clipboard;
   bool clipboard_ready;
   DispClientContext *display;
@@ -455,6 +455,7 @@ static pTCPConnect default_tcp_connect;  // the same library function for every 
 static int on_tcp_connect(rdpContext *context, rdpSettings *settings, const char *host, int port, DWORD timeout) {
   xrd_rdp *r = owner_of(context);
   r->fd = default_tcp_connect(context, settings, host, port, timeout);
+  if (r->fd >= 0) r->answered = true;
   return r->fd;
 }
 
@@ -631,12 +632,14 @@ static void *session_main(void *arg) {
   r->fd = -1;
   freerdp_disconnect(instance);
 
-  char text[300];
+  char text[400];
   if (atomic_load(&r->stopping)) {
     r->cb.state(r->cb.user, XRD_RDP_DISCONNECTED, XRD_ERR_CANCELLED, "");
   } else if (!r->connected) {
     bool unreachable = code == FREERDP_ERROR_CONNECT_FAILED || code == FREERDP_ERROR_CONNECT_TRANSPORT_FAILED;
-    snprintf(text, sizeof text, "%s", unreachable ? "No remote desktop server answered. Check the address and the port, and that Remote Desktop is on." : freerdp_get_last_error_string(code));
+    if (!unreachable) snprintf(text, sizeof text, "%s", freerdp_get_last_error_string(code));
+    else if (r->answered) snprintf(text, sizeof text, "The computer answered, but the connection ended during sign-in (%s). Check the user name, and that this account may use Remote Desktop.", freerdp_get_last_error_name(code));
+    else snprintf(text, sizeof text, "No remote desktop server answered. Check the address and the port, and that Remote Desktop is on. For a computer on your own network, also allow XRD in System Settings > Privacy & Security > Local Network.");
     r->cb.state(r->cb.user, XRD_RDP_FAILED, classify(r, code), text);
   } else if (info == ERRINFO_LOGOFF_BY_USER || info == ERRINFO_RPC_INITIATED_DISCONNECT ||
              info == ERRINFO_RPC_INITIATED_LOGOFF || info == ERRINFO_DISCONNECTED_BY_OTHER_CONNECTION) {

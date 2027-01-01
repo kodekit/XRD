@@ -4,7 +4,8 @@
 Requires macOS 26 on an Intel Mac. Download `XRD-macOS26-Intel` from the latest run under Actions, or build it with
 `scripts/build-app.sh` (needs Xcode 26 and Homebrew). The app is not notarized by Apple. A downloaded copy is blocked the first
 time: open **System Settings > Privacy & Security** and choose **Open Anyway**. A copy you build yourself opens directly.
-macOS asks once whether XRD may use the local network: choose **Allow**. After an update of an unsigned build it also asks again
+macOS asks once whether XRD may use the local network: choose **Allow**. XRD appears under Privacy & Security > Local Network only
+after macOS has asked. Before macOS 27.2 nobody can add or remove apps there. After an update of an unsigned build it also asks again
 for each saved password, because it treats the new build as another app: choose **Always Allow**.
 
 ## Prepare the remote computer
@@ -53,7 +54,7 @@ The x11vnc of Debian 13 receives text but does not pass it on to its programs. U
 - A Mac that has just ended a session sometimes does not answer the next one for a while. XRD then says so after 45 seconds. Try again.
 - Remote sound, Wake on LAN and live Meshnet connections are written but not tested end to end.
 
-## Tested for 0.1.0
+## Tested for 0.1.1
 | What | Result |
 |---|---|
 | Build and unit tests on macOS 26.7.3, Intel | pass |

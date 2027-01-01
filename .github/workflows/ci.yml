@@ -91,6 +91,10 @@ jobs:
       - run: Tests/servers/vm.sh "$PWD/in/vm"
       - name: Client against every server
         run: PROBE=in/probe-mac/xrd-probe RX="$PWD/in/vm/ssh.sh" OFFSET=10000 SLOW=8 OUT=/tmp/out/matrix Tests/matrix.sh || { tail -n 20 /tmp/out/matrix/*.txt; exit 1; }
+      - name: Windows sign-in (NLA) without files from Homebrew
+        run: |
+          OPENSSL_MODULES=/nonexistent XRD_PASSWORD=xrd-test-1 in/probe-mac/xrd-probe --host rdp://xrd@127.0.0.1:13392 --quality best wait:3
+          OPENSSL_MODULES=/nonexistent XRD_PASSWORD=wrong in/probe-mac/xrd-probe --host rdp://xrd@127.0.0.1:13392 wait:3 | tee /dev/stderr | grep -q 'did not accept'
       - name: H.264 with VideoToolbox
         run: |
           XRD_PASSWORD=none in/probe-mac/xrd-probe --host rdp://xrd@127.0.0.1:13391 wait:5 stats | tee /dev/stderr | grep -q 'codec: "H.264'
