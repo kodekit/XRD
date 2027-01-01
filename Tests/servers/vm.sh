@@ -20,8 +20,9 @@ cat > ssh.sh <<SH
 printf '%s\n' "\$1" | exec ssh -F /dev/null -q -i '$work/key' -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o ConnectTimeout=5 -o BatchMode=yes -p 12222 xrd@127.0.0.1 sh
 SH
 chmod +x ssh.sh
-for i in $(seq 1 60); do
-  if ./ssh.sh 'pgrep -x x11vnc >/dev/null' 2>/dev/null; then sleep 25; echo "ready after $SECONDS s"; exit 0; fi
+for i in $(seq 1 120); do
+  # Ready when every desktop shows its terminal; then let the start programs finish.
+  if ./ssh.sh 'pgrep -x x11vnc >/dev/null && for d in 1 2 3 4 5; do DISPLAY=:$d xdotool search --onlyvisible --class xterm >/dev/null || exit 1; done' 2>/dev/null; then sleep 25; echo "ready after $SECONDS s"; exit 0; fi
   sleep 2
 done
 cat qemu.log; tail -c 5000 serial.log; exit 1
