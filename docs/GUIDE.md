@@ -63,9 +63,12 @@ The x11vnc of Debian 13 receives text but does not pass it on to its programs. U
 | Debian 13 over Tailscale (private Headscale server), VNC and RDP | pass |
 | Mac Screen Sharing on macOS 26: sign-in, picture, click, typing, Command, Option and Control, clipboard both ways | pass |
 | Adaptive quality for VNC at 400 KB/s under constant change: Best to Low in 6 s, back to Best 24 s after the load; also at 100 KB/s with small updates | pass |
+| **The app** on an Intel Mac against a server with the Windows sign-in (NLA), without OpenSSL files from Homebrew: picture and typing | pass |
 | **The app** on an Intel Mac against Debian 13: RDP and VNC with picture, typing, clipboard both ways; H.264; SSH tunnel; wrong password; quality falls on a slow network | pass |
 
-The checks above the last line used the command-line client `xrd-probe`, which shares the connection engine with the app.
+Not tested: the app on a Mac directly against a real Windows computer. GitHub's Macs cannot reach one.
+
+The checks above the last two lines used the command-line client `xrd-probe`, which shares the connection engine with the app.
 
 ## Develop
 Debian 13: install Swift 6.2 or later and
