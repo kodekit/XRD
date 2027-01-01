@@ -78,7 +78,8 @@ start --connect "Wrong Password"; sleep 6; shot wrong-password; stop
 python3 "$here/slow.py" 15911 15901 50000 & slow=$!
 $vm/ssh.sh "DISPLAY=:1 setsid xterm -geometry 150x45+0+0 -e sh -c 'base64 /dev/urandom' >/dev/null 2>&1 &"
 quality() { ui 'get {description, title, help} of every menu button of every group of toolbar 1 of window 1' 2>&1 | grep -oE 'Quality: [A-Za-z]+( [A-Za-z]+)?' | head -1; }
-start --connect "Slow Network"; first=$(quality); sleep 12; now=$(quality); shot adaptive
-if [ "$first" != "$now" ] && [ -n "$now" ]; then ok "adaptive quality went from '$first' to '$now'"; else bad "adaptive quality: '$first' to '$now'"; ui 'get entire contents of toolbar 1 of window 1' | head -c 3000; fi
-$vm/ssh.sh "pkill -f urandom"; sleep 25; echo "after the load: $(quality)"; stop; kill $slow
+start --connect "Slow Network"; sleep 12; load=$(quality); shot adaptive
+$vm/ssh.sh "pkill -f urandom"; sleep 25; after=$(quality)
+if [ "$load" = "Quality: Low" ] && [ -n "$after" ] && [ "$after" != "$load" ]; then ok "adaptive quality: '$load' under load, '$after' after it"; else bad "adaptive quality: '$load' under load, '$after' after it"; ui 'get entire contents of toolbar 1 of window 1' | head -c 3000; fi
+stop; kill $slow
 exit $failed

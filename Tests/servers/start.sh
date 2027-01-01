@@ -20,6 +20,7 @@ su xrd -c '
   for d in 1 2 4; do DISPLAY=:$d tigervncconfig -nowin & done
   # Like Windows: NLA with an NTLM hash of the password xrd-test-1
   echo 'xrd:::53a2ad1a7166ca3e4961f40e478bd91f:::' > /tmp/sam
+  DISPLAY=:5 xset r off   # encoding H.264 stalls a slow machine, and a late key release would repeat the key
   [ -x /shadow-h264 ] && DISPLAY=:5 /shadow-h264 /port:3391 /sam-file:/tmp/sam /sec:nla >/tmp/shadow.log 2>&1 &
   wait' &
 wait

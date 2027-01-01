@@ -40,7 +40,7 @@ for i in $(seq 1 30); do [ -f /tmp/witness-keys ] && break; sleep 2; done; echo 
 # With Option held, a client sends the character that the key types (Option-J is U+2206 on a US keyboard).
 for i in 1 2 3; do   # a Mac that has just ended a session sometimes does not answer the next one
 [ -s /tmp/witness-keys ] && break; echo "try $i"; sleep 10
-run wait:3 click:900,600 wait:1 "type:Hello-26_x" sym-down:10020ac sym-up:10020ac wait:1 down:55 key:38 up:55 down:58 wait:0.3 sym-down:1002206 sym-up:1002206 key:123 up:58 wait:0.3 down:59 key:38 up:59 wait:2 shot:$out/mac.ppm | tee $out/probe1.txt | tail -3
+run wait:3 click:900,600 wait:3 "type:Hello-26_x" sym-down:10020ac sym-up:10020ac wait:1 down:55 key:38 up:55 down:58 wait:0.3 sym-down:1002206 sym-up:1002206 key:123 up:58 wait:0.3 down:59 key:38 up:59 wait:2 shot:$out/mac.ppm | tee $out/probe1.txt | tail -3
 done
 check "typing, click, Command, Option and Control" "$(cat /tmp/witness-keys)" "<click>Hello-26_x<option-@><command-j><option down><option-j><option-left><control-j>"
 run wait:2 "copy:Von XRD ü" wait:3 > $out/probe2.txt; check "client to Mac clipboard" "$(cat /tmp/witness-clip)" "Von XRD ü"
